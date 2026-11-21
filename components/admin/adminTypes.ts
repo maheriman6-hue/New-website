@@ -76,6 +76,8 @@ export interface HeroSlideDocument extends AdminRecord {
   startAt?: number;
   endAt?: number;
   imagePosition?: string;
+  mobileImageFit?: 'contain' | 'cover';
+  desktopImageFit?: 'contain' | 'cover';
   strongBottomShade?: boolean;
   useMobileImage?: boolean;
   useDesktopImage?: boolean;

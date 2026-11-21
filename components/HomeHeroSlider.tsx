@@ -31,6 +31,8 @@ export interface HeroSlide {
   startAt?: number;
   endAt?: number;
   imagePosition?: string;
+  mobileImageFit?: 'contain' | 'cover';
+  desktopImageFit?: 'contain' | 'cover';
   strongBottomShade?: boolean;
   isBrandIntro?: boolean;
   useMobileImage?: boolean;
@@ -174,6 +176,8 @@ function parseHeroSlide(id: string, value: DocumentData): HeroSlide | null {
     startAt: readTimestamp(value, 'startAt'),
     endAt: readTimestamp(value, 'endAt'),
     imagePosition: readText(value, 'imagePosition'),
+    mobileImageFit: value.mobileImageFit === 'contain' ? 'contain' : 'cover',
+    desktopImageFit: value.desktopImageFit === 'contain' ? 'contain' : 'cover',
     strongBottomShade: typeof value.strongBottomShade === 'boolean'
       ? value.strongBottomShade
       : undefined,
@@ -265,21 +269,27 @@ function SlideImage({ slide, priority }: { slide: HeroSlide; priority: boolean }
   const desktopImage = slide.useDesktopImage === false ? undefined : slide.imageDesktop;
 
   return (
-    <picture className="home-hero__picture">
-      {desktopImage && (
-        <source media="(min-width: 768px)" srcSet={desktopImage} />
-      )}
-      {/* Native img keeps data URLs usable without the Next image optimizer. */}
-      <img
-        className="home-hero__image"
-        src={mobileImage ?? desktopImage ?? ''}
-        alt={slide.alt}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
-        decoding="async"
-        style={{ '--hero-image-position': slide.imagePosition ?? 'center' } as CSSProperties}
-      />
-    </picture>
+    <div className="home-hero__picture">
+      <picture className="home-hero__foreground">
+        {desktopImage && (
+          <source media="(min-width: 768px)" srcSet={desktopImage} />
+        )}
+        {/* Native img keeps data URLs usable without the Next image optimizer. */}
+        <img
+          className="home-hero__image"
+          src={mobileImage ?? desktopImage ?? ''}
+          alt={slide.alt}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          decoding="async"
+          style={{
+            '--hero-image-position': slide.imagePosition ?? 'center',
+            '--hero-image-fit-mobile': slide.mobileImageFit ?? 'cover',
+            '--hero-image-fit-desktop': slide.desktopImageFit ?? 'cover',
+          } as CSSProperties}
+        />
+      </picture>
+    </div>
   );
 }
 

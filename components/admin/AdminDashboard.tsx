@@ -1403,7 +1403,9 @@ export default function AdminDashboard() {
                 height={170}
                 unoptimized
                 style={{
-                  objectFit: cropEnabled || draft.imageFit === 'cover' ? 'cover' : 'contain',
+                  objectFit: cropEnabled
+                    ? 'contain'
+                    : draft.imageFit === 'cover' ? 'cover' : 'contain',
                   width: '100%',
                   height: '100%',
                 }}
@@ -1551,11 +1553,14 @@ export default function AdminDashboard() {
             {field.options.map((option) => (
               <option key={option} value={option}>
                 {field.key === 'imageFit'
-                  ? option === 'cover' ? 'Fill frame (crop edges)' : 'Show whole image'
+                  || field.key === 'mobileImageFit'
+                  || field.key === 'desktopImageFit'
+                  ? option === 'cover' ? 'Fill frame (may crop edges)' : 'Show entire image (no cropping)'
                   : option}
               </option>
             ))}
           </select>
+          {field.helperText && <p className={styles.helperText}>{field.helperText}</p>}
         </div>
       );
     }
