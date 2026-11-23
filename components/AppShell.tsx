@@ -15,6 +15,7 @@ const navItems = [
   { label: 'Work', href: '/work' },
   { label: 'About', href: '/about' },
   { label: 'Contact', href: '/contact' },
+  { label: 'View Products', href: '/viewproducts' },
 ];
 
 export function AppShell({
@@ -71,14 +72,15 @@ export function AppShell({
           ].join(' ')}
         >
           {navItems.map((item) => {
-            const active = pathname === item.href || (item.href === '/work' && pathname.startsWith('/work'));
+            const active = pathname === item.href
+              || (item.href === '/viewproducts' && pathname.startsWith('/viewproducts'));
 
             return (
               <Link
-                key={item.href}
+                key={item.label}
                 href={item.href}
                 className={[
-                  'relative px-3 py-1 text-[15px] font-medium transition-opacity',
+                  'relative whitespace-nowrap px-3 py-1 text-[15px] font-medium transition-opacity',
                   active ? 'text-[#f6f2ea]' : 'text-[#f6f2ea]/90',
                 ].join(' ')}
               >

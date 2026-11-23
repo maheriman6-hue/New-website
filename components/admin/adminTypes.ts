@@ -39,6 +39,7 @@ export interface ProductDocument extends AdminRecord {
   subcategoryId?: string;
   caption?: string;
   description?: string;
+  specs?: string;
   badge?: string;
   featured?: boolean;
   inStock?: boolean;

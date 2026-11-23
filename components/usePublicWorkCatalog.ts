@@ -10,7 +10,7 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { workItems, type WorkItem } from '@/data/work';
+import { workItems, type WorkItem, type WorkSpec } from '@/data/work';
 
 export type PublicCategory = {
   id: string;
@@ -44,6 +44,7 @@ export type PublicProduct = {
   badge?: string;
   featured?: boolean;
   inStock?: boolean;
+  specs?: WorkSpec[];
   order?: number;
   imagePosition?: string;
   imageFit?: 'contain' | 'cover';
@@ -81,6 +82,30 @@ function readNumber(data: Record<string, unknown>, key: string): number | undefi
 function readBoolean(data: Record<string, unknown>, key: string): boolean | undefined {
   const value = data[key];
   return typeof value === 'boolean' ? value : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readSpecs(value: unknown): WorkSpec[] | undefined {
+  const specs = typeof value === 'string'
+    ? value.split(/\r?\n/).flatMap((line) => {
+      const separatorIndex = line.indexOf(':');
+      if (separatorIndex < 1) return [];
+      const label = line.slice(0, separatorIndex).trim();
+      const specValue = line.slice(separatorIndex + 1).trim();
+      return label && specValue ? [{ label, value: specValue }] : [];
+    })
+    : Array.isArray(value)
+      ? value.flatMap((entry) => {
+        if (!isRecord(entry)) return [];
+        const label = readText(entry, 'label');
+        const specValue = readText(entry, 'value');
+        return label && specValue ? [{ label, value: specValue }] : [];
+      })
+      : [];
+  return specs.length > 0 ? specs : undefined;
 }
 
 function readCategories(snapshot: QuerySnapshot<DocumentData>): PublicCategory[] {
@@ -141,6 +166,7 @@ function readProducts(snapshot: QuerySnapshot<DocumentData>): PublicProduct[] {
       badge: readText(data, 'badge'),
       featured: readBoolean(data, 'featured'),
       inStock: readBoolean(data, 'inStock'),
+      specs: readSpecs(data.specs),
       order: readNumber(data, 'order'),
       imagePosition: readText(data, 'imagePosition'),
       imageFit: data.imageFit === 'contain' || data.imageFit === 'cover'
@@ -197,6 +223,7 @@ export function createWorkItemsFromCatalog(catalog: CatalogData): WorkItem[] {
       badge: product.badge,
       featured: product.featured === true,
       inStock: product.inStock !== false,
+      specs: product.specs,
       order: product.order,
       imagePosition: product.imagePosition,
       imageFit: product.imageFit,
