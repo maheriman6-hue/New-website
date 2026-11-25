@@ -1,14 +1,18 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
 import Lenis from 'lenis';
+import { workArticleHref, workArticles } from '@/data/work-articles';
 import { initializePerformanceMode, markLitePerformanceMode } from '@/lib/perf';
+
+const articlePaths = new Set(workArticles.map(({ route }) => workArticleHref(route)));
 
 export function PerformanceRuntime() {
   const pathname = usePathname();
   const isAdminRoute = pathname.startsWith('/admin');
+  const scroller = useRef<Lenis | null>(null);
 
   useLayoutEffect(() => {
     if (isAdminRoute) return;
@@ -16,6 +20,7 @@ export function PerformanceRuntime() {
     initializePerformanceMode();
 
     const lenis = new Lenis({ autoRaf: false });
+    scroller.current = lenis;
     let probeStart = 0;
     let probeFrames = 0;
     let probeComplete = false;
@@ -55,8 +60,20 @@ export function PerformanceRuntime() {
       document.removeEventListener('quote-modal:close', onQuoteModalClose);
       gsap.ticker.remove(onTick);
       lenis.destroy();
+      scroller.current = null;
     };
   }, [isAdminRoute]);
+
+  useLayoutEffect(() => {
+    if (!articlePaths.has(pathname) || window.location.hash) return;
+
+    // Clear any momentum from the previous page before the article paints.
+    const lenis = scroller.current;
+    const wasRunning = lenis && !lenis.isStopped;
+    if (wasRunning) lenis.stop();
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (wasRunning) lenis.start();
+  }, [pathname]);
 
   return null;
 }

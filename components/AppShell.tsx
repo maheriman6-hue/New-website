@@ -52,6 +52,7 @@ export function AppShell({
         'site-header sticky top-0 z-30 flex items-start justify-between px-4 pt-4 sm:px-6 lg:px-7',
         overlayHeader ? 'site-header--overlay' : '',
         pathname === '/contact' ? 'contact-header' : '',
+        pathname === '/work' || pathname.startsWith('/work/') ? 'work-header' : '',
       ].join(' ')}>
         <Link href="/" className="brand-pill" aria-label="Zateef International home">
           <Image

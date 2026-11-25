@@ -93,6 +93,33 @@ select {
   margin-bottom: -56px;
 }
 
+@media (max-width: 400px) {
+  .site-header.work-header {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .site-header.work-header .brand-pill {
+    padding-inline: 6px;
+  }
+
+  .site-header.work-header .app-nav-pill {
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    padding: 5px;
+    transform: none;
+  }
+
+  .site-header.work-header .app-nav-pill a {
+    padding-inline: clamp(5px, 1.5vw, 8px);
+    font-size: 12px;
+  }
+}
+
 :root[data-hero-transition='true'] .app-nav-pill,
 :root[data-perf='lite'] .app-nav-pill {
   background: rgba(22, 22, 22, 0.9);

@@ -1,11 +1,31 @@
-import Image from 'next/image';
+import Image, { getImageProps } from 'next/image';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { CONTACT_WHATSAPP_LINK } from '@/lib/contactLinks';
-import { workArticles, type WorkArticle } from '@/data/work-articles';
+import { workArticleHref, workArticles, type WorkArticle } from '@/data/work-articles';
+import { workCardImages } from '@/data/work-card-images';
 import styles from './WorkEditorial.module.css';
 
 type HeadingLevel = 'h1' | 'h2' | 'h3' | 'h4';
+
+const featuredSizes = '(max-width: 1240px) calc(100vw - 48px), 1192px';
+
+function FeaturedPicture({ desktop, mobile, alt }: { desktop: string; mobile: string; alt: string }) {
+  const { props: { srcSet: portrait } } = getImageProps({
+    src: mobile, alt, width: 1600, height: 2000, sizes: 'calc(100vw - 48px)',
+  });
+  const { props: { alt: imageAlt, ...landscape } } = getImageProps({
+    src: desktop, alt, width: 2100, height: 1000, sizes: featuredSizes,
+    className: styles.mediaImage, loading: 'eager', fetchPriority: 'high',
+  });
+
+  return (
+    <picture>
+      <source media="(max-width: 700px)" srcSet={portrait} sizes="calc(100vw - 48px)" />
+      <img {...landscape} alt={imageAlt} />
+    </picture>
+  );
+}
 
 function ArticleImage({
   article,
@@ -16,15 +36,17 @@ function ArticleImage({
 }) {
   return (
     <div className={`${styles.media} ${featured ? styles.featuredMedia : ''}`}>
-      {article.image ? (
+      {featured && article.image && article.mobileImage ? (
+        <FeaturedPicture desktop={article.image} mobile={article.mobileImage} alt={article.imageAlt ?? article.title} />
+      ) : article.image ? (
         <Image
           className={styles.mediaImage}
           src={article.image}
           alt={article.imageAlt ?? article.title}
           fill
           sizes={featured
-            ? '(max-width: 700px) calc(100vw - 48px), (max-width: 1288px) calc(100vw - 48px), 1192px'
-            : '(max-width: 620px) calc(100vw - 48px), (max-width: 1000px) calc((100vw - 76px) / 2), (max-width: 1288px) calc((100vw - 104px) / 3), 379px'}
+            ? featuredSizes
+            : '(max-width: 620px) calc(100vw - 48px), (max-width: 1000px) calc((100vw - 76px) / 2), (max-width: 1240px) calc((100vw - 104px) / 3), 379px'}
         />
       ) : (
         <div
@@ -71,12 +93,11 @@ export function FeaturedArticle({
   const Heading = heading;
 
   return (
-    <a
+    <Link
       className={styles.featured}
-      href="#"
+      href={workArticleHref(article.route)}
       aria-label={`Read article: ${article.title}`}
     >
-      {/* TODO: Point to the article when article detail pages are available. */}
       <ArticleImage article={article} featured />
       <div className={styles.featuredOverlay}>
         <div>
@@ -85,7 +106,7 @@ export function FeaturedArticle({
         </div>
         <ReadArticlePill />
       </div>
-    </a>
+    </Link>
   );
 }
 
@@ -101,13 +122,12 @@ export function ArticleCard({
   const Heading = heading;
 
   return (
-    <a
+    <Link
       className={styles.articleCard}
-      href="#"
+      href={workArticleHref(article.route)}
       aria-label={`Read article: ${article.title}`}
       style={{ '--i': index } as CSSProperties}
     >
-      {/* TODO: Point to the article when article detail pages are available. */}
       <ArticleImage article={article} />
       <Heading>{article.title}</Heading>
       <p>{article.summary}</p>
@@ -115,7 +135,7 @@ export function ArticleCard({
         <span className={styles.moreLabel}>Read article</span>
         <span className={styles.moreArrow} aria-hidden="true">↗</span>
       </span>
-    </a>
+    </Link>
   );
 }
 
@@ -163,6 +183,7 @@ export function WorkCta() {
 }
 
 export function WorkEditorial({ home = false }: { home?: boolean }) {
+  const articles = home ? workArticles : workArticles.map((article) => ({ ...article, ...workCardImages[article.route] }));
   const headingLevel = home
     ? { intro: 'h2' as const, featured: 'h3' as const, article: 'h4' as const }
     : { intro: 'h1' as const, featured: 'h2' as const, article: 'h3' as const };
@@ -178,8 +199,8 @@ export function WorkEditorial({ home = false }: { home?: boolean }) {
         </div>
       )}
       <WorkIntro heading={headingLevel.intro} />
-      <FeaturedArticle article={workArticles[0]} heading={headingLevel.featured} />
-      <ArticleGrid articles={workArticles.slice(1)} heading={headingLevel.article} />
+      <FeaturedArticle article={articles[0]} heading={headingLevel.featured} />
+      <ArticleGrid articles={articles.slice(1)} heading={headingLevel.article} />
       {!home && <WorkCta />}
     </>
   );

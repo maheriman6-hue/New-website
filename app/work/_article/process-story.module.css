@@ -1,0 +1,325 @@
+﻿.story h3,
+.story dt {
+  font: italic 600 clamp(24px, 3vw, 32px)/1.08 var(--serif);
+}
+
+.story ol,
+.story ul {
+  padding: 0;
+  list-style: none;
+}
+
+.story li p,
+.references p,
+.inspectionSheet p,
+.swatchBook dd {
+  margin: 8px 0 0;
+  font-size: 16px;
+}
+
+.marker {
+  color: var(--accent);
+  font: 13px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pattern {
+  margin: 0 0 28px;
+}
+
+.storyPhoto {
+  margin: 28px 0;
+}
+
+.cuttingMat {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+  align-items: center;
+  gap: 8%;
+  min-height: clamp(200px, 35vw, 400px);
+  padding: 24px 12% 55px;
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 24px), var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.frontPanel,
+.sleevePanel {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.2;
+  background: linear-gradient(130deg, #403637, #252023);
+  color: var(--cream);
+  font: 12px var(--mono);
+  transition: transform .4s var(--ease);
+}
+
+.frontPanel {
+  clip-path: polygon(0 27%, 20% 13%, 38% 0, 46% 11%, 61% 11%, 73% 0, 92% 15%, 100% 34%, 92% 54%, 92% 100%, 10% 100%, 10% 50%);
+}
+
+.sleevePanel {
+  aspect-ratio: 1.2 / 1;
+  clip-path: polygon(0 48%, 22% 38%, 40% 10%, 53% 0, 67% 13%, 78% 38%, 100% 51%, 87% 100%, 10% 100%);
+}
+
+.grain {
+  position: absolute;
+  bottom: 16px;
+  left: 20px;
+  color: var(--accent);
+  font: 17px var(--mono);
+}
+
+.grain span {
+  color: var(--soft);
+  font-size: 11px;
+}
+
+.cuttingSteps,
+.swatchBook {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cuttingSteps {
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--line);
+}
+
+.cuttingSteps li {
+  padding: clamp(20px, 3vw, 34px);
+  background: var(--card);
+}
+
+.cuttingSteps h3,
+.dispatchStages h3 {
+  margin-top: 12px;
+}
+
+.machineSpread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.machineSpread > div:first-child {
+  min-height: 300px;
+  border: 0;
+  border-radius: 0;
+}
+
+.machineNotes {
+  align-self: center;
+  padding: clamp(20px, 3vw, 36px);
+}
+
+.machineNotes p {
+  margin: 0;
+}
+
+.seamSteps {
+  position: relative;
+}
+
+.seamSteps::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 18px;
+  content: '';
+  border-left: 1px dashed var(--accent);
+}
+
+.seamSteps li {
+  position: relative;
+  padding: 18px 0 24px 62px;
+}
+
+.seamSteps .marker {
+  position: absolute;
+  top: 19px;
+  left: 0;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.references {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+
+.references > div {
+  padding: 22px;
+  background: var(--card);
+  border-top: 2px solid var(--accent);
+}
+
+.inspectionSequence li,
+.sampleNotes li {
+  display: grid;
+  column-gap: 15px;
+  align-items: baseline;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.inspectionSequence li {
+  grid-template-columns: 2ch minmax(0, .85fr) minmax(0, 1.25fr);
+}
+
+.inspectionSequence p,
+.sampleNotes p {
+  margin: 0;
+}
+
+.inspectionSheet {
+  padding: 0 clamp(18px, 4vw, 34px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.inspectionSheet details:first-child {
+  border-top: 0;
+}
+
+.inspectionSheet details:last-child {
+  border-bottom: 0;
+}
+
+.inspectionSheet details[open] summary {
+  color: var(--cream);
+}
+
+.inspectionSheet details p {
+  margin-bottom: 20px;
+}
+
+.swatchBook {
+  gap: 16px;
+}
+
+.swatchBook > div {
+  overflow: hidden;
+  padding: 0 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.swatchPhoto {
+  margin: 0 -20px 20px;
+}
+
+.swatchPhoto > div {
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+
+.swatchBook dd {
+  color: var(--soft);
+}
+
+.sampleNotes li {
+  grid-template-columns: 2ch minmax(0, 1fr);
+}
+
+.sampleNotes p {
+  grid-column: 2;
+  margin-top: 6px;
+}
+
+.dispatchStages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dispatchStages li {
+  padding-top: 14px;
+  border-top: 2px solid var(--accent);
+}
+
+.dispatchStages h3 {
+  font-size: 25px;
+}
+
+.packingSlip {
+  padding: 24px;
+  background: var(--card);
+  border: 1px dashed var(--soft);
+  border-radius: 4px;
+}
+
+.packingSlip h3 {
+  margin-bottom: 18px;
+}
+
+.packingSlip dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px dashed var(--line);
+}
+
+.packingSlip dt {
+  font: 12px var(--mono);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 22px;
+  color: var(--soft);
+}
+
+.checks li {
+  padding: 12px 0 12px 12px;
+  border-left: 1px solid var(--accent);
+}
+
+@media (hover: hover) {
+  .cuttingMat:hover .frontPanel { transform: translateX(-5px); }
+  .cuttingMat:hover .sleevePanel { transform: translateX(5px); }
+}
+
+@media (max-width: 760px) {
+  .dispatchStages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .machineSpread,
+  .cuttingSteps,
+  .references,
+  .swatchBook,
+  .checks { grid-template-columns: minmax(0, 1fr); }
+
+  .machineSpread > div:first-child { min-height: 230px; }
+  .inspectionSequence li { grid-template-columns: 2ch minmax(0, 1fr); }
+  .inspectionSequence p { grid-column: 2; margin-top: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cuttingMat:hover .frontPanel,
+  .cuttingMat:hover .sleevePanel {
+    transform: none;
+  }
+}
