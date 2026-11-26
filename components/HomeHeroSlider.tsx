@@ -31,6 +31,7 @@ export interface HeroSlide {
   startAt?: number;
   endAt?: number;
   imagePosition?: string;
+  imageZoom?: number;
   mobileImageFit?: 'contain' | 'cover';
   desktopImageFit?: 'contain' | 'cover';
   strongBottomShade?: boolean;
@@ -74,9 +75,9 @@ const BRAND_INTRO_SLIDE: HeroSlide = {
 const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
     id: 'legacy-built-to-move',
-    image: '/media/mobile/sportswear-m.jpg',
-    imageDesktop: '/media/sportswear-hero.jpg',
-    alt: 'Man and woman wearing black performance sportswear',
+    image: '/media/hero/sportswear-mobile-zateef.webp',
+    imageDesktop: '/media/hero/sportswear-desktop-zateef.webp',
+    alt: 'A man and a woman wearing black ZATEEF performance sportswear',
     title: 'Built to Move',
     subtitle: 'SPORTSWEAR · PERFORMANCE FABRICS — 2026',
     linkType: 'None',
@@ -87,9 +88,9 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: 'legacy-street-ready',
-    image: '/media/mobile/streetwear-m.jpg',
-    imageDesktop: '/media/streetwear-hero.jpg',
-    alt: 'Man in a black hoodie and cargo pants against a concrete wall',
+    image: '/media/hero/streetwear-mobile-zateef.webp',
+    imageDesktop: '/media/hero/streetwear-desktop-zateef.webp',
+    alt: 'Man in a black ZATEEF hoodie and cargo pants against a concrete wall',
     title: 'Street Ready',
     subtitle: 'STREETWEAR · HOODIES & CARGOS — 2026',
     linkType: 'None',
@@ -113,15 +114,16 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: 'legacy-ready-to-ship',
-    image: '/media/mobile/delivery-m.jpg',
-    imageDesktop: '/media/zateef-delivery.webp',
-    alt: 'Black Zateef International shipping boxes, an open box with a packed black hoodie, a checklist and a thank-you card on a wooden table',
+    image: '/media/hero/packing-mobile-zateef.webp',
+    imageDesktop: '/media/hero/packing-desktop-zateef.webp',
+    alt: 'An open ZATEEF shipping box with folded apparel, ready for dispatch',
     title: 'Ready to Ship',
     subtitle: 'PACKING · GLOBAL DELIVERY — 2026',
     linkType: 'None',
     order: 4,
     visible: true,
-    imagePosition: '58% 0%',
+    imagePosition: '50% 50%',
+    imageZoom: 1.5,
     strongBottomShade: true,
     useMobileImage: true,
     useDesktopImage: true,
@@ -141,6 +143,7 @@ function readTimestamp(data: DocumentData, key: string): number | undefined {
 function parseHeroSlide(id: string, value: DocumentData): HeroSlide | null {
   const image = readText(value, 'image');
   const imageDesktop = readText(value, 'imageDesktop');
+  const title = readText(value, 'title');
   const useMobileImage = typeof value.useMobileImage === 'boolean'
     ? value.useMobileImage
     : Boolean(image);
@@ -165,7 +168,7 @@ function parseHeroSlide(id: string, value: DocumentData): HeroSlide | null {
     image,
     imageDesktop,
     alt: readText(value, 'alt') ?? '',
-    title: readText(value, 'title'),
+    title,
     subtitle: readText(value, 'subtitle'),
     buttonText: readText(value, 'buttonText'),
     linkType,
@@ -176,6 +179,11 @@ function parseHeroSlide(id: string, value: DocumentData): HeroSlide | null {
     startAt: readTimestamp(value, 'startAt'),
     endAt: readTimestamp(value, 'endAt'),
     imagePosition: readText(value, 'imagePosition'),
+    imageZoom: title === 'Ready to Ship'
+      ? 1.5
+      : typeof value.imageZoom === 'number' && Number.isFinite(value.imageZoom)
+        ? Math.max(1, Math.min(value.imageZoom, 2))
+        : undefined,
     mobileImageFit: value.mobileImageFit === 'contain' ? 'contain' : 'cover',
     desktopImageFit: value.desktopImageFit === 'contain' ? 'contain' : 'cover',
     strongBottomShade: typeof value.strongBottomShade === 'boolean'
@@ -284,6 +292,7 @@ function SlideImage({ slide, priority }: { slide: HeroSlide; priority: boolean }
           decoding="async"
           style={{
             '--hero-image-position': slide.imagePosition ?? 'center',
+            '--hero-image-zoom': slide.imageZoom ?? 1,
             '--hero-image-fit-mobile': slide.mobileImageFit ?? 'cover',
             '--hero-image-fit-desktop': slide.desktopImageFit ?? 'cover',
           } as CSSProperties}

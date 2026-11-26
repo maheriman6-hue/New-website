@@ -792,6 +792,8 @@ select {
   height: 100%;
   object-fit: var(--hero-image-fit-mobile, cover);
   object-position: var(--hero-image-position, center);
+  transform: scale(var(--hero-image-zoom, 1));
+  transform-origin: center top;
 }
 
 @media (min-width: 768px) {
