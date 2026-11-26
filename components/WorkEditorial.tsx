@@ -9,14 +9,17 @@ import styles from './WorkEditorial.module.css';
 type HeadingLevel = 'h1' | 'h2' | 'h3' | 'h4';
 
 const featuredSizes = '(max-width: 1240px) calc(100vw - 48px), 1192px';
+const gridSizes = '(max-width: 620px) calc(100vw - 48px), (max-width: 1000px) calc((100vw - 76px) / 2), (max-width: 1240px) calc((100vw - 104px) / 3), 379px';
+const homeCardSizes = '(max-width: 440px) 92px, (max-width: 900px) 210px, (max-width: 1300px) 20vw, 245px';
+const articles = workArticles.map((article) => ({ ...article, ...workCardImages[article.route] }));
 
-function FeaturedPicture({ desktop, mobile, alt }: { desktop: string; mobile: string; alt: string }) {
+function FeaturedPicture({ desktop, mobile, alt, eager }: { desktop: string; mobile: string; alt: string; eager: boolean }) {
   const { props: { srcSet: portrait } } = getImageProps({
     src: mobile, alt, width: 1600, height: 2000, sizes: 'calc(100vw - 48px)',
   });
   const { props: { alt: imageAlt, ...landscape } } = getImageProps({
     src: desktop, alt, width: 2100, height: 1000, sizes: featuredSizes,
-    className: styles.mediaImage, loading: 'eager', fetchPriority: 'high',
+    className: styles.mediaImage, loading: eager ? 'eager' : 'lazy', fetchPriority: eager ? 'high' : undefined,
   });
 
   return (
@@ -30,23 +33,23 @@ function FeaturedPicture({ desktop, mobile, alt }: { desktop: string; mobile: st
 function ArticleImage({
   article,
   featured = false,
+  home = false,
 }: {
   article: WorkArticle;
   featured?: boolean;
+  home?: boolean;
 }) {
   return (
     <div className={`${styles.media} ${featured ? styles.featuredMedia : ''}`}>
       {featured && article.image && article.mobileImage ? (
-        <FeaturedPicture desktop={article.image} mobile={article.mobileImage} alt={article.imageAlt ?? article.title} />
+        <FeaturedPicture desktop={article.image} mobile={article.mobileImage} alt={article.imageAlt ?? article.title} eager={!home} />
       ) : article.image ? (
         <Image
           className={styles.mediaImage}
           src={article.image}
           alt={article.imageAlt ?? article.title}
           fill
-          sizes={featured
-            ? featuredSizes
-            : '(max-width: 620px) calc(100vw - 48px), (max-width: 1000px) calc((100vw - 76px) / 2), (max-width: 1240px) calc((100vw - 104px) / 3), 379px'}
+          sizes={featured ? featuredSizes : home ? homeCardSizes : gridSizes}
         />
       ) : (
         <div
@@ -86,9 +89,11 @@ function ReadArticlePill() {
 export function FeaturedArticle({
   article,
   heading = 'h2',
+  home = false,
 }: {
   article: WorkArticle;
   heading?: 'h2' | 'h3';
+  home?: boolean;
 }) {
   const Heading = heading;
 
@@ -98,7 +103,7 @@ export function FeaturedArticle({
       href={workArticleHref(article.route)}
       aria-label={`Read article: ${article.title}`}
     >
-      <ArticleImage article={article} featured />
+      <ArticleImage article={article} featured home={home} />
       <div className={styles.featuredOverlay}>
         <div>
           <Heading>{article.title}</Heading>
@@ -114,10 +119,12 @@ export function ArticleCard({
   article,
   index,
   heading = 'h3',
+  home = false,
 }: {
   article: WorkArticle;
   index: number;
   heading?: 'h3' | 'h4';
+  home?: boolean;
 }) {
   const Heading = heading;
 
@@ -128,7 +135,7 @@ export function ArticleCard({
       aria-label={`Read article: ${article.title}`}
       style={{ '--i': index } as CSSProperties}
     >
-      <ArticleImage article={article} />
+      <ArticleImage article={article} home={home} />
       <Heading>{article.title}</Heading>
       <p>{article.summary}</p>
       <span className={styles.more}>
@@ -142,18 +149,21 @@ export function ArticleCard({
 export function ArticleGrid({
   articles,
   heading = 'h3',
+  home = false,
 }: {
   articles: WorkArticle[];
   heading?: 'h3' | 'h4';
+  home?: boolean;
 }) {
   return (
-    <div className={styles.articleGrid}>
+    <div className={home ? styles.homeCards : styles.articleGrid}>
       {articles.map((article, index) => (
         <ArticleCard
           key={article.slug}
           article={article}
           index={index}
           heading={heading}
+          home={home}
         />
       ))}
     </div>
@@ -183,7 +193,6 @@ export function WorkCta() {
 }
 
 export function WorkEditorial({ home = false }: { home?: boolean }) {
-  const articles = home ? workArticles : workArticles.map((article) => ({ ...article, ...workCardImages[article.route] }));
   const headingLevel = home
     ? { intro: 'h2' as const, featured: 'h3' as const, article: 'h4' as const }
     : { intro: 'h1' as const, featured: 'h2' as const, article: 'h3' as const };
@@ -199,8 +208,8 @@ export function WorkEditorial({ home = false }: { home?: boolean }) {
         </div>
       )}
       <WorkIntro heading={headingLevel.intro} />
-      <FeaturedArticle article={articles[0]} heading={headingLevel.featured} />
-      <ArticleGrid articles={articles.slice(1)} heading={headingLevel.article} />
+      <FeaturedArticle article={articles[0]} heading={headingLevel.featured} home={home} />
+      <ArticleGrid articles={home ? articles.slice(1, 5) : articles.slice(1)} heading={headingLevel.article} home={home} />
       {!home && <WorkCta />}
     </>
   );

@@ -30,6 +30,7 @@ export function AppShell({
   const pathname = usePathname();
   const footerRef = useRef<HTMLElement | null>(null);
   const [footerVisible, setFooterVisible] = useState(false);
+  const [pressedLink, setPressedLink] = useState<string | null>(null);
 
   useEffect(() => {
     const footer = footerRef.current;
@@ -52,7 +53,6 @@ export function AppShell({
         'site-header sticky top-0 z-30 flex items-start justify-between px-4 pt-4 sm:px-6 lg:px-7',
         overlayHeader ? 'site-header--overlay' : '',
         pathname === '/contact' ? 'contact-header' : '',
-        pathname === '/work' || pathname.startsWith('/work/') ? 'work-header' : '',
       ].join(' ')}>
         <Link href="/" className="brand-pill" aria-label="Zateef International home">
           <Image
@@ -65,6 +65,7 @@ export function AppShell({
         </Link>
 
         <nav
+          aria-label="Main navigation"
           className={[
             'app-nav-pill mt-0 flex items-center rounded-full border px-3 py-2 shadow-soft backdrop-blur-[2px]',
             heroTone === 'light' && pathname !== '/contact'
@@ -73,20 +74,25 @@ export function AppShell({
           ].join(' ')}
         >
           {navItems.map((item) => {
-            const active = pathname === item.href
-              || (item.href === '/viewproducts' && pathname.startsWith('/viewproducts'));
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
 
             return (
               <Link
                 key={item.label}
                 href={item.href}
+                aria-current={active ? (pathname === item.href ? 'page' : 'location') : undefined}
+                data-pressed={pressedLink === item.href ? '' : undefined}
+                onPointerDown={(event) => {
+                  if (event.pointerType === 'touch' && event.isPrimary) setPressedLink(item.href);
+                }}
+                onPointerUp={() => setPressedLink(null)}
+                onPointerCancel={() => setPressedLink(null)}
                 className={[
-                  'relative whitespace-nowrap px-3 py-1 text-[15px] font-medium transition-opacity',
+                  'app-nav-link relative whitespace-nowrap px-3 py-1 text-[15px] font-medium',
                   active ? 'text-[#f6f2ea]' : 'text-[#f6f2ea]/90',
                 ].join(' ')}
               >
-                <span className="relative z-10">{item.label}</span>
-                {active && <span className="absolute inset-x-1 -bottom-1 h-[1px] bg-[#f2eee6]" />}
+                <span className="app-nav-link__label relative z-10">{item.label}</span>
               </Link>
             );
           })}

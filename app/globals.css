@@ -89,35 +89,124 @@ select {
   transform: translateX(-50%);
 }
 
-.site-header--overlay {
-  margin-bottom: -56px;
+.site-header {
+  --header-motion: cubic-bezier(.2, .7, .25, 1);
 }
 
-@media (max-width: 400px) {
-  .site-header.work-header {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-    padding-inline: 12px;
+.site-header .app-nav-link {
+  isolation: isolate;
+  border-radius: 9999px;
+  touch-action: manipulation;
+  transition: color .22s var(--header-motion);
+}
+
+.app-nav-link::before,
+.app-nav-link::after {
+  position: absolute;
+  pointer-events: none;
+  content: '';
+}
+
+.app-nav-link::before {
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(242, 238, 230, .12);
+  opacity: 0;
+  transition: opacity .22s var(--header-motion);
+}
+
+.app-nav-link::after {
+  inset: auto .75rem 0;
+  height: 1px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0;
+  transform: scaleX(.35);
+  transition: transform .28s var(--header-motion), opacity .22s var(--header-motion);
+}
+
+.app-nav-link__label {
+  display: inline-block;
+  transition: transform .22s var(--header-motion);
+}
+
+.app-nav-link[aria-current]::after,
+.app-nav-link:focus-visible::after,
+.app-nav-link[data-pressed]::after,
+.app-nav-link:active::after {
+  opacity: .9;
+  transform: scaleX(1);
+}
+
+.app-nav-link:focus-visible,
+.site-header .brand-pill:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: -2px;
+}
+
+.site-header .brand-pill:focus-visible {
+  outline-color: var(--ink);
+}
+
+.app-nav-link:focus-visible::before,
+.app-nav-link[data-pressed]::before,
+.app-nav-link:active::before {
+  opacity: 1;
+}
+
+.site-header .brand-pill img {
+  transition: transform .28s var(--header-motion);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-nav-link:hover {
+    color: var(--paper);
   }
 
-  .site-header.work-header .brand-pill {
-    padding-inline: 6px;
+  .app-nav-link:hover::before {
+    opacity: 1;
   }
 
-  .site-header.work-header .app-nav-pill {
-    position: static;
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-    padding: 5px;
-    transform: none;
+  .app-nav-link:hover::after {
+    opacity: .9;
+    transform: scaleX(1);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .app-nav-link:hover .app-nav-link__label {
+    transform: translateY(-1px);
   }
 
-  .site-header.work-header .app-nav-pill a {
-    padding-inline: clamp(5px, 1.5vw, 8px);
-    font-size: 12px;
+  .site-header .brand-pill:hover img {
+    transform: scale(1.08) rotate(-4deg);
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-nav-link[data-pressed]::before {
+    transition-duration: .07s;
+  }
+
+  .app-nav-link[data-pressed] .app-nav-link__label,
+  .app-nav-link:active .app-nav-link__label,
+  .site-header .brand-pill:active img {
+    transform: scale(.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header .app-nav-link,
+  .app-nav-link::before,
+  .app-nav-link::after,
+  .app-nav-link__label,
+  .site-header .brand-pill img {
+    transition: none;
+  }
+}
+
+.site-header--overlay {
+  margin-bottom: -56px;
 }
 
 :root[data-hero-transition='true'] .app-nav-pill,
@@ -3186,7 +3275,8 @@ select {
 @media (max-width: 700px) {
   .site-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
     gap: 0.5rem;
   }
 
@@ -3201,13 +3291,14 @@ select {
   }
 
   .site-header .app-nav-pill {
-    position: absolute;
-    top: 1rem;
-    left: 50%;
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
     gap: 0;
     margin: 0;
     padding: 0.3rem 0.4rem;
-    transform: translateX(-50%);
+    transform: none;
   }
 
   .site-header .app-nav-pill a {
@@ -3594,6 +3685,26 @@ select {
     border: 1px solid rgba(242, 238, 230, 0.35);
     border-radius: 999px;
     padding: 0.5rem 0.85rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .site-header {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .site-header .brand-pill {
+    padding-inline: 6px;
+  }
+
+  .site-header .app-nav-pill {
+    padding: 5px;
+  }
+
+  .site-header .app-nav-pill a {
+    padding-inline: clamp(5px, 1.5vw, 8px);
+    font-size: 12px;
   }
 }
 
