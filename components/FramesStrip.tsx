@@ -7,28 +7,32 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 const frames = [
   {
-    src: '/media/solstice.webp',
-    alt: 'Fashion portrait from the studio archive',
+    src: '/media/articles/sublimation-transfer.png',
+    alt: 'Teal sublimation print beside white fabric on a worktable',
     shape: 'wide',
     tilt: '-3deg',
+    position: '50% 52%',
   },
   {
-    src: '/media/terracotta-hour.webp',
-    alt: 'Terracotta still life from a set shoot',
+    src: '/media/articles/embroidery-thread.png',
+    alt: 'Red and cream embroidery thread held against a color swatch card',
     shape: 'portrait',
     tilt: '2.5deg',
+    position: '46% 50%',
   },
   {
-    src: '/media/drift.webp',
-    alt: 'A quiet landscape between takes',
+    src: '/media/articles/embroidery-finishing-sialkot.png',
+    alt: 'A worker removing the backing from a navy embroidered garment',
     shape: 'wide',
     tilt: '-2deg',
+    position: '53% 52%',
   },
   {
-    src: '/media/lane-seven.webp',
-    alt: 'Swimmer moving through blue water',
+    src: '/media/articles/packing-dispatch-sialkot.png',
+    alt: 'Folded garments and open boxes at a packing station',
     shape: 'portrait',
     tilt: '3deg',
+    position: '52% 48%',
   },
 ];
 
@@ -109,9 +113,10 @@ export function FramesStrip() {
                     src={frame.src}
                     alt={frame.alt}
                     fill
-                    sizes={frame.shape === 'wide' ? '(max-width: 700px) 74vw, 42vw' : '(max-width: 700px) 50vw, 22vw'}
-                    loading="lazy"
-                    priority={false}
+                    sizes={frame.shape === 'wide'
+                      ? '(max-width: 700px) 74vw, (max-width: 758px) 288px, (min-width: 2022px) 768px, 38vw'
+                      : '(max-width: 700px) 48vw, (max-width: 838px) 176px, (min-width: 1981px) 416px, 21vw'}
+                    style={{ objectPosition: frame.position }}
                   />
                 </div>
                 <figcaption className="frames-strip__index">FRAME / {String(index + 1).padStart(2, '0')}</figcaption>

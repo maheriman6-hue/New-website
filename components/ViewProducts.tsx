@@ -1,8 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import Link from 'next/link';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { WORK_SUBCATEGORIES, type WorkItem } from '@/data/work';
+import { getSampleProcessArticle, productSamples } from '@/data/product-samples';
+import { workArticleHref } from '@/data/work-articles';
 import { usePublicWorkCatalog } from '@/components/usePublicWorkCatalog';
 import { QuoteRequestModal } from '@/components/QuoteRequestModal';
 import { WHATSAPP_NUMBER } from '@/lib/contactLinks';
@@ -13,14 +16,11 @@ type FilterOption = {
   count: number;
 };
 
-type ProductFilters = {
-  categories: string[];
-  types: string[];
-};
+type TypeOption = FilterOption & { categoryKey: string };
 
-const EMPTY_FILTERS: ProductFilters = {
-  categories: [],
-  types: [],
+type ProductSelection = {
+  categoryKey: string;
+  typeKey?: string;
 };
 
 function getCategoryKey(item: WorkItem) {
@@ -32,75 +32,89 @@ function getTypeKey(item: WorkItem) {
   return subcategory ? `${getCategoryKey(item)}::${subcategory}` : undefined;
 }
 
+function taxonomySlug(label: string) {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 function getWhatsAppLink(item: WorkItem) {
   const message = `Hi, I'm interested in: ${item.title}`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
-function FilterOptions({
-  options,
-  selected,
-  onToggle,
+function BrowseOption({
+  label,
+  count,
+  active,
+  onClick,
 }: {
-  options: FilterOption[];
-  selected: string[];
-  onToggle: (key: string, checked: boolean) => void;
+  label: string;
+  count: number;
+  active: boolean;
+  onClick: () => void;
 }) {
   return (
-    <div className="view-products__options">
-      {options.map((option) => {
-        const checked = selected.includes(option.key);
-        return (
-          <button
-            type="button"
-            className={`view-products__option${checked ? ' is-selected' : ''}`}
-            aria-pressed={checked}
-            key={option.key}
-            onClick={() => onToggle(option.key, !checked)}
-          >
-            <span className="view-products__option-name">{option.label}</span>
-            <span className="view-products__option-count">{String(option.count).padStart(2, '0')}</span>
-          </button>
-        );
-      })}
-    </div>
+    <button
+      type="button"
+      className="view-products__option"
+      aria-pressed={active}
+      onClick={onClick}
+    >
+      <span className="view-products__option-name">{label}</span>
+      <span className="view-products__option-count" aria-hidden="true">{count}</span>
+    </button>
   );
 }
 
-function FilterGroups({
+function BrowseCategories({
   categories,
   types,
-  filters,
-  onToggle,
+  total,
+  selection,
+  onSelect,
 }: {
   categories: FilterOption[];
-  types: FilterOption[];
-  filters: ProductFilters;
-  onToggle: (facet: keyof ProductFilters, key: string, checked: boolean) => void;
+  types: TypeOption[];
+  total: number;
+  selection: ProductSelection | null;
+  onSelect: (selection: ProductSelection | null) => void;
 }) {
+  const groupName = useId();
+
   return (
-    <div className="view-products__groups">
-      {categories.length > 0 && (
-        <details className="view-products__group">
-          <summary>Category <span aria-hidden="true" /></summary>
-          <FilterOptions
-            options={categories}
-            selected={filters.categories}
-            onToggle={(key, checked) => onToggle('categories', key, checked)}
-          />
-        </details>
-      )}
-      {types.length > 0 && (
-        <details className="view-products__group">
-          <summary>Type <span aria-hidden="true" /></summary>
-          <FilterOptions
-            options={types}
-            selected={filters.types}
-            onToggle={(key, checked) => onToggle('types', key, checked)}
-          />
-        </details>
-      )}
-    </div>
+    <nav className="view-products__groups" aria-label="Product categories">
+      <BrowseOption label="All products" count={total} active={!selection} onClick={() => onSelect(null)} />
+      {categories.map((category) => {
+        const categoryTypes = types.filter((type) => type.categoryKey === category.key);
+        const active = selection?.categoryKey === category.key;
+        const selectCategory = () => onSelect({ categoryKey: category.key });
+
+        if (categoryTypes.length === 0) {
+          return (
+            <BrowseOption key={category.key} label={category.label} count={category.count}
+              active={active} onClick={selectCategory} />
+          );
+        }
+
+        return (
+          <details className="view-products__group" key={category.key} name={groupName} open={active}>
+            <summary className={`view-products__option${active ? ' is-current' : ''}`}>
+              <span className="view-products__option-name">{category.label}</span>
+              <span className="view-products__option-count" aria-hidden="true">{category.count}</span>
+              <span className="view-products__chevron" aria-hidden="true" />
+            </summary>
+            <div className="view-products__options">
+              <BrowseOption label={`All ${category.label}`} count={category.count}
+                active={active && !selection?.typeKey} onClick={selectCategory} />
+              {categoryTypes.map((type) => (
+                <BrowseOption key={type.key} label={type.label} count={type.count}
+                  active={selection?.typeKey === type.key}
+                  onClick={() => onSelect({ categoryKey: category.key, typeKey: type.key })} />
+              ))}
+            </div>
+          </details>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -124,7 +138,7 @@ function ProductCard({
     >
       <span className="view-products__image-wrap">
         <Image
-          className="view-products__image"
+          className={`view-products__image${item.imageFit === 'contain' ? ' view-products__image--contain' : ''}`}
           src={item.image}
           alt={item.alt}
           fill
@@ -132,6 +146,7 @@ function ProductCard({
           quality={90}
           fetchPriority={index === 0 ? 'high' : undefined}
           loading={index === 0 ? 'eager' : 'lazy'}
+          style={{ objectPosition: item.imagePosition }}
           unoptimized={item.image.startsWith('data:') || item.image.startsWith('https://')}
         />
       </span>
@@ -186,12 +201,33 @@ function ProductGrid({
 
 export function ViewProducts() {
   const catalog = usePublicWorkCatalog();
-  const items = catalog.items;
-  const [filters, setFilters] = useState<ProductFilters>(EMPTY_FILTERS);
-  const [draftFilters, setDraftFilters] = useState<ProductFilters>(EMPTY_FILTERS);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const items = useMemo(() => {
+    const existingSlugs = new Set(catalog.items.map((item) => item.slug));
+    const samples = productSamples.filter((sample) => !existingSlugs.has(sample.slug)).map((sample) => {
+      if (!catalog.hasManagedProducts) return sample;
+      const categorySlug = taxonomySlug(sample.category);
+      const category = catalog.categories.find((entry) =>
+        entry.slug === categorySlug || taxonomySlug(entry.name) === categorySlug);
+      if (!category) return sample;
+      const subcategory = catalog.subcategories.find((entry) => entry.categoryId === category.id && (
+        entry.slug === sample.subcategory || taxonomySlug(entry.name) === taxonomySlug(sample.subcategoryLabel ?? '')
+      ));
+      return {
+        ...sample,
+        category: category.name,
+        categoryId: category.id,
+        subcategoryId: subcategory?.id,
+        subcategoryLabel: subcategory?.name ?? sample.subcategoryLabel,
+      };
+    });
+    return [...samples, ...catalog.items];
+  }, [catalog.items, catalog.categories, catalog.subcategories, catalog.hasManagedProducts]);
+  const [selection, setSelection] = useState<ProductSelection | null>(null);
+  const [search, setSearch] = useState('');
   const [selectedItem, setSelectedItem] = useState<WorkItem | null>(null);
   const [quoteContext, setQuoteContext] = useState<WorkItem | undefined>(undefined);
+  const resultsRef = useRef<HTMLElement | null>(null);
+  const browseDialogRef = useRef<HTMLDialogElement | null>(null);
   const detailDialogRef = useRef<HTMLDialogElement | null>(null);
 
   const categoryOptions = useMemo(() => {
@@ -215,7 +251,7 @@ export function ViewProducts() {
   }, [catalog.categories, catalog.hasManagedProducts, items]);
 
   const typeOptions = useMemo(() => {
-    const optionMap = new Map<string, FilterOption>();
+    const optionMap = new Map<string, TypeOption>();
     for (const item of items) {
       const key = getTypeKey(item);
       if (!key) continue;
@@ -233,6 +269,7 @@ export function ViewProducts() {
         .find((subcategory) => subcategory.slug === subcategoryId)?.label;
       optionMap.set(key, {
         key,
+        categoryKey: getCategoryKey(item),
         label: managedLabel ?? item.subcategoryLabel ?? staticLabel ?? subcategoryId ?? '',
         count: 1,
       });
@@ -249,43 +286,45 @@ export function ViewProducts() {
     ));
   }, [catalog.hasManagedProducts, catalog.subcategories, items]);
 
-  const filteredItems = useMemo(() => items.filter((item) => {
-    const matchesCategory = filters.categories.length === 0
-      || filters.categories.includes(getCategoryKey(item));
-    const typeKey = getTypeKey(item);
-    const matchesType = filters.types.length === 0
-      || (typeKey !== undefined && filters.types.includes(typeKey));
-    return matchesCategory && matchesType;
-  }), [filters, items]);
+  const activeCategory = categoryOptions.find((category) => category.key === selection?.categoryKey);
+  const activeType = typeOptions.find((type) => type.key === selection?.typeKey);
+  const activeSelection = activeCategory ? selection : null;
+  const selectionLabel = activeType?.label ?? activeCategory?.label ?? 'All products';
+  const filteredItems = useMemo(() => {
+    const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return items.filter((item) => {
+      if (activeSelection && getCategoryKey(item) !== activeSelection.categoryKey) return false;
+      if (activeType && getTypeKey(item) !== activeType.key) return false;
+      if (terms.length === 0) return true;
+      const typeLabel = typeOptions.find((type) => type.key === getTypeKey(item))?.label;
+      const searchable = [
+        item.title, item.category, typeLabel, item.description, item.meta,
+        ...(item.specs?.map((spec) => spec.value) ?? []),
+      ].join(' ').toLowerCase();
+      return terms.every((term) => searchable.includes(term));
+    });
+  }, [activeSelection, activeType, items, search, typeOptions]);
 
-  const selectedFilterCount = filters.categories.length + filters.types.length;
-  const filterKey = JSON.stringify(filters);
+  const filterKey = activeType?.key ?? activeCategory?.key ?? 'all';
   const selectedItemIndex = selectedItem
     ? filteredItems.findIndex((item) => item.slug === selectedItem.slug)
     : -1;
-  const toggleFilter = (
-    current: ProductFilters,
-    facet: keyof ProductFilters,
-    key: string,
-    checked: boolean,
-  ): ProductFilters => ({
-    ...current,
-    [facet]: checked
-      ? [...current[facet], key]
-      : current[facet].filter((selected) => selected !== key),
-  });
+  const processArticle = selectedItem && !selectedItem.productId
+    ? getSampleProcessArticle(selectedItem.slug)
+    : undefined;
 
-  const toggleDesktopFilter = (facet: keyof ProductFilters, key: string, checked: boolean) => {
-    setFilters((current) => toggleFilter(current, facet, key, checked));
-  };
-
-  const toggleDraftFilter = (facet: keyof ProductFilters, key: string, checked: boolean) => {
-    setDraftFilters((current) => toggleFilter(current, facet, key, checked));
+  const selectCategory = (nextSelection: ProductSelection | null) => {
+    setSelection(nextSelection);
+    browseDialogRef.current?.close();
+    const results = resultsRef.current;
+    if (results && results.getBoundingClientRect().top < 96) {
+      results.scrollIntoView({ block: 'start' });
+    }
   };
 
   const clearFilters = () => {
-    setFilters(EMPTY_FILTERS);
-    setDraftFilters(EMPTY_FILTERS);
+    setSelection(null);
+    setSearch('');
   };
 
   const closeDetails = () => {
@@ -304,54 +343,53 @@ export function ViewProducts() {
   }, [selectedItem]);
 
   useEffect(() => {
-    if (!drawerOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDrawerOpen(false);
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) browseDialogRef.current?.close();
     };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [drawerOpen]);
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
 
   return (
     <div className="view-products">
       <div className="view-products__container">
-        <div className="view-products__mobile-toolbar">
-          <button
-            type="button"
-            className="view-products__filters-button"
-            onClick={() => {
-              setDraftFilters(filters);
-              setDrawerOpen(true);
-            }}
-          >
-            Filters
-            {selectedFilterCount > 0 && (
-              <span>{String(selectedFilterCount).padStart(2, '0')}</span>
-            )}
-          </button>
-        </div>
         <div className="view-products__layout">
-          <aside className="view-products__sidebar" aria-label="Product filters">
+          <aside className="view-products__sidebar" aria-label="Browse products" data-lenis-prevent>
             <div className="view-products__sidebar-heading">
-              <h2>Filters</h2>
-              <button type="button" onClick={clearFilters}>Clear all</button>
+              <h2>Browse products</h2>
             </div>
-            <FilterGroups
+            <BrowseCategories
               categories={categoryOptions}
               types={typeOptions}
-              filters={filters}
-              onToggle={toggleDesktopFilter}
+              total={items.length}
+              selection={activeSelection}
+              onSelect={selectCategory}
             />
           </aside>
 
-          <section className="view-products__results" aria-label="Products">
-            <div className="view-products__topbar" aria-live="polite">
-              <p>{filteredItems.length} products</p>
+          <section ref={resultsRef} className="view-products__results" aria-label="Products">
+            <div className="view-products__topbar">
+              <div className="view-products__results-summary" aria-live="polite">
+                <h2>{selectionLabel}</h2>
+                <p>{filteredItems.length} {filteredItems.length === 1 ? 'product' : 'products'}</p>
+              </div>
+              <button
+                type="button"
+                className="view-products__filters-button"
+                aria-haspopup="dialog"
+                onClick={() => browseDialogRef.current?.showModal()}
+              >
+                Categories <span className="view-products__chevron" aria-hidden="true" />
+              </button>
+              <input
+                className="view-products__search"
+                type="search"
+                aria-label="Search products"
+                placeholder="Search products or processes"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
             </div>
             <ProductGrid
               items={filteredItems}
@@ -363,55 +401,36 @@ export function ViewProducts() {
         </div>
       </div>
 
-      {drawerOpen && (
-        <div className="view-products__drawer-layer">
-          <button
-            type="button"
-            className="view-products__drawer-backdrop"
-            aria-label="Close filters"
-            onClick={() => setDrawerOpen(false)}
+      <dialog
+        ref={browseDialogRef}
+        className="view-products__drawer"
+        aria-labelledby="view-products-browse-title"
+        data-lenis-prevent
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div className="view-products__drawer-content">
+          <div className="view-products__sidebar-heading">
+            <h2 id="view-products-browse-title">Browse products</h2>
+            <button
+              type="button"
+              className="view-products__drawer-close"
+              aria-label="Close categories"
+              onClick={() => browseDialogRef.current?.close()}
+            >
+              ×
+            </button>
+          </div>
+          <BrowseCategories
+            categories={categoryOptions}
+            types={typeOptions}
+            total={items.length}
+            selection={activeSelection}
+            onSelect={selectCategory}
           />
-          <aside
-            className="view-products__drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Product filters"
-          >
-            <div className="view-products__drawer-header">
-              <div className="view-products__sidebar-heading">
-                <h2>Filters</h2>
-              </div>
-              <button
-                type="button"
-                className="view-products__drawer-close"
-                aria-label="Close filters"
-                onClick={() => setDrawerOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <FilterGroups
-              categories={categoryOptions}
-              types={typeOptions}
-              filters={draftFilters}
-              onToggle={toggleDraftFilter}
-            />
-            <div className="view-products__drawer-actions">
-              <button type="button" onClick={() => setDraftFilters(EMPTY_FILTERS)}>Clear all</button>
-              <button
-                type="button"
-                className="view-products__apply"
-                onClick={() => {
-                  setFilters(draftFilters);
-                  setDrawerOpen(false);
-                }}
-              >
-                Apply
-              </button>
-            </div>
-          </aside>
         </div>
-      )}
+      </dialog>
 
       {selectedItem && (
         <dialog
@@ -479,6 +498,11 @@ export function ViewProducts() {
                 </dl>
               ) : null}
               <div className="work-detail__actions">
+                {processArticle && (
+                  <Link href={workArticleHref(processArticle)} onClick={closeDetails}>
+                    Read the process article <span aria-hidden="true">↗</span>
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => {

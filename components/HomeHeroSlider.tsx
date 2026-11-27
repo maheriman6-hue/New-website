@@ -116,15 +116,13 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     id: 'legacy-ready-to-ship',
     image: '/media/hero/packing-mobile-zateef.webp',
     imageDesktop: '/media/hero/packing-desktop-zateef.webp',
-    alt: 'An open ZATEEF shipping box with folded apparel, ready for dispatch',
+    alt: 'An open black shipping box with folded apparel on a wood packing bench',
     title: 'Ready to Ship',
     subtitle: 'PACKING · GLOBAL DELIVERY — 2026',
     linkType: 'None',
     order: 4,
     visible: true,
     imagePosition: '50% 50%',
-    imageZoom: 1.5,
-    strongBottomShade: true,
     useMobileImage: true,
     useDesktopImage: true,
   },
@@ -179,11 +177,9 @@ function parseHeroSlide(id: string, value: DocumentData): HeroSlide | null {
     startAt: readTimestamp(value, 'startAt'),
     endAt: readTimestamp(value, 'endAt'),
     imagePosition: readText(value, 'imagePosition'),
-    imageZoom: title === 'Ready to Ship'
-      ? 1.5
-      : typeof value.imageZoom === 'number' && Number.isFinite(value.imageZoom)
-        ? Math.max(1, Math.min(value.imageZoom, 2))
-        : undefined,
+    imageZoom: typeof value.imageZoom === 'number' && Number.isFinite(value.imageZoom)
+      ? Math.max(1, Math.min(value.imageZoom, 2))
+      : undefined,
     mobileImageFit: value.mobileImageFit === 'contain' ? 'contain' : 'cover',
     desktopImageFit: value.desktopImageFit === 'contain' ? 'contain' : 'cover',
     strongBottomShade: typeof value.strongBottomShade === 'boolean'

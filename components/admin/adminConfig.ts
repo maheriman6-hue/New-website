@@ -154,8 +154,8 @@ export const adminSections = {
       { key: 'imagePosition', type: 'text', label: 'Image position (CSS object-position)', helperText: 'Optional; for example 58% 0%.' },
       { key: 'strongBottomShade', type: 'toggle', label: 'Use stronger bottom shade' },
       { key: 'alt', type: 'text', label: 'Alt text' },
-      { key: 'title', type: 'text', label: 'Title' },
-      { key: 'subtitle', type: 'text', label: 'Subtitle' },
+      { key: 'title', type: 'text', label: 'Title', helperText: 'Displayed over the slide image on the homepage.' },
+      { key: 'subtitle', type: 'text', label: 'Subtitle', helperText: 'Use this field for supporting copy or product details so the text stays editable.' },
       { key: 'buttonText', type: 'text', label: 'Button text' },
       {
         key: 'linkType',
