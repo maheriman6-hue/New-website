@@ -27,7 +27,7 @@ type ArticleSection = {
   swatches?: readonly string[];
 };
 
-export type ProcessStoryKind = Exclude<WorkArticleRoute, 'sublimation' | 'embroidery'>;
+export type ProcessStoryKind = Exclude<WorkArticleRoute, 'sublimation' | 'embroidery' | 'puff-printing'>;
 
 export type ArticleContent = {
   story?: ProcessStoryKind;

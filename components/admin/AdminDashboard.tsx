@@ -15,6 +15,7 @@ import {
   getDoc,
   getDocs,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -25,7 +26,9 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { auth, db, storage } from '@/lib/firebase';
-import { WORK_SUBCATEGORIES, workItems } from '@/data/work';
+import { PRODUCT_SAMPLE_IMPORT, WORK_SUBCATEGORIES, workItems } from '@/data/work';
+import { productSamples } from '@/data/product-samples';
+import { workArticles } from '@/data/work-articles';
 import { adminSections } from './adminConfig';
 import { getAdminSessionExpiresAt } from './adminSession';
 import { ImageCropper } from './ImageCropper';
@@ -531,6 +534,7 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
+  const [samplesImported, setSamplesImported] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionKey>('categories');
   const [searchValues, setSearchValues] = useState<Record<ContentSectionKey, string>>({
     categories: '',
@@ -633,6 +637,7 @@ export default function AdminDashboard() {
             heroSlides,
             media,
             subscribers,
+            sampleImport,
           ] = await Promise.all([
             loadCollection<CategoryDocument>('categories'),
             loadCollection<SubcategoryDocument>('subcategories'),
@@ -640,10 +645,12 @@ export default function AdminDashboard() {
             loadCollection<HeroSlideDocument>('heroSlides'),
             loadCollection<MediaDocument>('media'),
             loadCollection<SubscriberDocument>('subscribers'),
+            getDoc(doc(db, 'siteContent', PRODUCT_SAMPLE_IMPORT)),
           ]);
           if (!active || currentAuthChangeId !== authChangeId) return;
           const loadedData = { categories, subcategories, products, heroSlides, media, subscribers };
           setData(loadedData);
+          setSamplesImported(sampleImport.exists());
           setLoadState('ready');
           void getDoc(doc(db, 'settings', 'site')).then((settingsSnapshot) => {
             if (!active || currentAuthChangeId !== authChangeId) return;
@@ -1108,122 +1115,126 @@ export default function AdminDashboard() {
   }
 
   async function importExistingWork() {
-    if (data.products.length > 0 || data.categories.length > 0 || data.subcategories.length > 0) {
-      showToast('The catalog already has content, so the existing examples were not imported.', true);
-      return;
-    }
-    if (!window.confirm(`Import the ${workItems.length} current website examples so you can edit them here?`)) {
-      return;
-    }
+    const count = productSamples.length;
+    if (!window.confirm(`Import the ${count} website apparel samples into Products? Matching products will be skipped. An empty product catalog will also receive the original website examples.`)) return;
 
     setSaving(true);
     try {
-      const [categoriesSnapshot, subcategoriesSnapshot, productsSnapshot] = await Promise.all([
-        getDocs(collection(db, 'categories')),
-        getDocs(collection(db, 'subcategories')),
-        getDocs(collection(db, 'products')),
+      const marker = doc(db, 'siteContent', PRODUCT_SAMPLE_IMPORT);
+      const [categories, subcategories, products] = await Promise.all([
+        loadCollection<CategoryDocument>('categories'),
+        loadCollection<SubcategoryDocument>('subcategories'),
+        loadCollection<ProductDocument>('products'),
       ]);
-      if (
-        !categoriesSnapshot.empty
-        || !subcategoriesSnapshot.empty
-        || !productsSnapshot.empty
-      ) {
-        showToast('The Firestore catalog changed, so the examples were not imported.', true);
-        return;
-      }
-
-      const batch = writeBatch(db);
       const now = Date.now();
-      const categoryNames = Array.from(new Set(workItems.map((item) => item.category)));
-      const categoryRefs = new Map(categoryNames.map((name) => [
-        name,
-        doc(collection(db, 'categories')),
+      const timestamp = { createdAt: now, updatedAt: now, visible: true };
+      const newCategories: CategoryDocument[] = [];
+      const newSubcategories: SubcategoryDocument[] = [];
+      const newProducts: ProductDocument[] = [];
+      const examples = products.length > 0 ? productSamples : [...productSamples, ...workItems];
+      const usedProductSlugs = new Set(products.flatMap((product) => [
+        product.slug,
+        createSlug(product.name ?? ''),
       ]));
-      const categoryRecords: CategoryDocument[] = categoryNames.map((name, order) => {
-        const reference = categoryRefs.get(name);
-        if (!reference) throw new Error(`Could not create the ${name} category reference.`);
-        return {
-          id: reference.id,
-          name,
-          slug: createSlug(name) || randomSlug(),
-          order,
-          visible: true,
-          createdAt: now,
-          updatedAt: now,
-        };
-      });
-      const subcategoryRefs = new Map<string, ReturnType<typeof doc>>();
-      const subcategoryRecords: SubcategoryDocument[] = [];
+      const highestOrder = products.reduce((highest, product) => Math.max(highest, product.order ?? 0), 0);
 
-      categoryRecords.forEach((category) => {
-        const { id, ...fields } = category;
-        batch.set(doc(db, 'categories', id), fields);
-      });
+      for (const item of examples) {
+        if (usedProductSlugs.has(item.slug) || usedProductSlugs.has(createSlug(item.title))) continue;
 
-      for (const [categoryName, options] of Object.entries(WORK_SUBCATEGORIES)) {
-        const categoryRef = categoryRefs.get(categoryName);
-        if (!categoryRef) continue;
-
-        options.forEach((option, order) => {
-          const reference = doc(collection(db, 'subcategories'));
-          subcategoryRefs.set(`${categoryName}:${option.slug}`, reference);
-          const subcategory: SubcategoryDocument = {
-            id: reference.id,
-            name: option.label,
-            slug: createSlug(option.label) || randomSlug(),
-            categoryId: categoryRef.id,
-            order,
-            visible: true,
-            createdAt: now,
-            updatedAt: now,
+        const categorySlug = createSlug(item.category);
+        let category = [...categories, ...newCategories].find((entry) =>
+          entry.slug === categorySlug || createSlug(entry.name ?? '') === categorySlug);
+        if (!category) {
+          category = {
+            id: doc(collection(db, 'categories')).id,
+            name: item.category,
+            slug: categorySlug,
+            order: categories.length + newCategories.length + 1,
+            ...timestamp,
           };
-          subcategoryRecords.push(subcategory);
-          const { id, ...fields } = subcategory;
-          batch.set(reference, fields);
+          newCategories.push(category);
+        }
+
+        const categoryId = category.id;
+        const knownTypes = Object.entries(WORK_SUBCATEGORIES).find(([name]) => name === item.category)?.[1];
+        const typeName = item.subcategoryLabel ?? knownTypes?.find(({ slug }) => slug === item.subcategory)?.label;
+        let subcategory = item.subcategory && typeName
+          ? [...subcategories, ...newSubcategories].find((entry) => entry.categoryId === categoryId && (
+            entry.slug === item.subcategory || createSlug(entry.name ?? '') === createSlug(typeName)))
+          : undefined;
+        if (!subcategory && item.subcategory && typeName) {
+          subcategory = {
+            id: doc(collection(db, 'subcategories')).id,
+            categoryId,
+            name: typeName,
+            slug: item.subcategory,
+            order: [...subcategories, ...newSubcategories].filter((entry) => entry.categoryId === categoryId).length + 1,
+            ...timestamp,
+          };
+          newSubcategories.push(subcategory);
+        }
+
+        newProducts.push({
+          id: doc(collection(db, 'products')).id,
+          name: item.title,
+          slug: item.slug,
+          image: item.image,
+          alt: item.alt,
+          categoryId,
+          caption: item.meta,
+          description: item.description,
+          order: highestOrder + newProducts.length + 1,
+          featured: item.featured ?? false,
+          inStock: item.inStock ?? true,
+          ...timestamp,
+          ...(subcategory ? { subcategoryId: subcategory.id } : {}),
+          ...(item.specs?.length ? { specs: item.specs.map(({ label, value }) => `${label}: ${value}`).join('\n') } : {}),
+          ...(item.badge ? { badge: item.badge } : {}),
+          ...(item.imagePosition ? { imagePosition: item.imagePosition } : {}),
+          ...(item.imageFit ? { imageFit: item.imageFit } : {}),
+          ...(item.processArticle ? { processArticle: item.processArticle } : {}),
         });
       }
 
-      const productRecords: ProductDocument[] = workItems.map((item, order) => {
-        const reference = doc(collection(db, 'products'));
-        const categoryRef = categoryRefs.get(item.category);
-        if (!categoryRef) throw new Error(`Could not find the ${item.category} category.`);
-        const subcategoryId = item.subcategory
-          ? subcategoryRefs.get(`${item.category}:${item.subcategory}`)?.id
-          : undefined;
-        const product: ProductDocument = {
-          id: reference.id,
-          name: item.title,
-          slug: createSlug(item.title) || randomSlug(),
-          image: item.image,
-          alt: item.alt,
-          categoryId: categoryRef.id,
-          caption: item.meta,
-          description: item.description,
-          order,
-          featured: true,
-          inStock: true,
-          visible: true,
-          createdAt: now,
-          updatedAt: now,
-          ...(subcategoryId ? { subcategoryId } : {}),
-          ...(item.imagePosition ? { imagePosition: item.imagePosition } : {}),
-          ...(item.imageFit ? { imageFit: item.imageFit } : {}),
-        };
-        const { id, ...fields } = product;
-        batch.set(reference, fields);
-        return product;
+      const imported = await runTransaction(db, async (transaction) => {
+        if ((await transaction.get(marker)).exists()) return false;
+        for (const [name, records] of [
+          ['categories', newCategories],
+          ['subcategories', newSubcategories],
+          ['products', newProducts],
+        ] as const) {
+          for (const { id, ...fields } of records) transaction.set(doc(db, name, id), fields);
+        }
+        transaction.set(marker, { importedAt: now });
+        return true;
       });
 
-      await batch.commit();
-      setData((current) => ({
-        ...current,
-        categories: categoryRecords,
-        subcategories: subcategoryRecords,
-        products: productRecords,
-      }));
-      showToast('Existing work imported. You can now edit each item.');
+      if (imported) {
+        setSamplesImported(true);
+        setData((current) => ({
+          ...current,
+          categories: [...categories, ...newCategories],
+          subcategories: [...subcategories, ...newSubcategories],
+          products: [...products, ...newProducts],
+        }));
+        showToast(`${newProducts.length} products added. Open a product to edit it.`);
+      } else {
+        const [updatedCategories, updatedSubcategories, updatedProducts] = await Promise.all([
+          loadCollection<CategoryDocument>('categories'),
+          loadCollection<SubcategoryDocument>('subcategories'),
+          loadCollection<ProductDocument>('products'),
+        ]);
+        setData((current) => ({
+          ...current,
+          categories: updatedCategories,
+          subcategories: updatedSubcategories,
+          products: updatedProducts,
+        }));
+        setSamplesImported(true);
+        showToast('The website samples have already been imported.');
+      }
     } catch (error) {
-      showToast(friendlyError(error, 'Couldn’t import the existing work. Check your Firestore rules.'), true);
+      showToast(friendlyError(error, 'Could not import the website samples. Check your Firestore connection and permissions.'), true);
     } finally {
       setSaving(false);
     }
@@ -1552,7 +1563,10 @@ export default function AdminDashboard() {
           >
             {field.options.map((option) => (
               <option key={option} value={option}>
-                {field.key === 'imageFit'
+                {field.key === 'processArticle'
+                  ? workArticles.find(({ route }) => route === option)?.title
+                    ?? (option === 'none' ? 'No article' : 'Automatic')
+                  : field.key === 'imageFit'
                   || field.key === 'mobileImageFit'
                   || field.key === 'desktopImageFit'
                   ? option === 'cover' ? 'Fill frame (may crop edges)' : 'Show entire image (no cropping)'
@@ -1677,24 +1691,16 @@ export default function AdminDashboard() {
   function renderRows() {
     if (visibleRows.length === 0) {
       const searching = searchQuery.length > 0;
-      if (contentSection === 'products' && !searching && data.products.length === 0) {
+      if (contentSection === 'products' && !searching && !samplesImported) {
         return (
           <div className={styles.empty}>
-            <strong>Current website work</strong>
-            <p>These examples are on your Work page but are not yet editable in the catalog:</p>
+            <strong>Website apparel samples</strong>
+            <p>Import these View Products samples to edit them in the catalog.</p>
             <ul>
-              {workItems.map((item) => (
+              {productSamples.map((item) => (
                 <li key={item.slug}>{item.title} — {item.category}</li>
               ))}
             </ul>
-            <button
-              className={`${styles.button} ${styles.redButton}`}
-              type="button"
-              disabled={saving}
-              onClick={() => void importExistingWork()}
-            >
-              Import current work to edit
-            </button>
           </div>
         );
       }
@@ -1898,16 +1904,14 @@ export default function AdminDashboard() {
               </button>
             )}
             {contentSection === 'products'
-              && data.products.length === 0
-              && data.categories.length === 0
-              && data.subcategories.length === 0 && (
+              && !samplesImported && (
                 <button
                   className={styles.button}
                   type="button"
                   disabled={saving}
                   onClick={() => void importExistingWork()}
                 >
-                  Import current work
+                  Import website samples
                 </button>
               )}
             <button

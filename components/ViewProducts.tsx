@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { WORK_SUBCATEGORIES, type WorkItem } from '@/data/work';
-import { getSampleProcessArticle, productSamples } from '@/data/product-samples';
+import { productSamples } from '@/data/product-samples';
 import { workArticleHref } from '@/data/work-articles';
 import { usePublicWorkCatalog } from '@/components/usePublicWorkCatalog';
 import { QuoteRequestModal } from '@/components/QuoteRequestModal';
@@ -202,6 +202,7 @@ function ProductGrid({
 export function ViewProducts() {
   const catalog = usePublicWorkCatalog();
   const items = useMemo(() => {
+    if (catalog.samplesImported) return catalog.items;
     const existingSlugs = new Set(catalog.items.map((item) => item.slug));
     const samples = productSamples.filter((sample) => !existingSlugs.has(sample.slug)).map((sample) => {
       if (!catalog.hasManagedProducts) return sample;
@@ -221,7 +222,7 @@ export function ViewProducts() {
       };
     });
     return [...samples, ...catalog.items];
-  }, [catalog.items, catalog.categories, catalog.subcategories, catalog.hasManagedProducts]);
+  }, [catalog.items, catalog.categories, catalog.subcategories, catalog.hasManagedProducts, catalog.samplesImported]);
   const [selection, setSelection] = useState<ProductSelection | null>(null);
   const [search, setSearch] = useState('');
   const [selectedItem, setSelectedItem] = useState<WorkItem | null>(null);
@@ -309,9 +310,12 @@ export function ViewProducts() {
   const selectedItemIndex = selectedItem
     ? filteredItems.findIndex((item) => item.slug === selectedItem.slug)
     : -1;
-  const processArticle = selectedItem && !selectedItem.productId
-    ? getSampleProcessArticle(selectedItem.slug)
-    : undefined;
+  const selectedSpecs = selectedItem?.specs?.filter(({ label, value }) => label.trim() && value.trim()) ?? [];
+  const isPuffPrint = selectedItem && [selectedItem.title, ...selectedSpecs.map(({ value }) => value)]
+    .some((value) => /\bpuff[\s-]+print/i.test(value));
+  const processArticle = selectedItem?.processArticle === 'none'
+    ? undefined
+    : selectedItem?.processArticle ?? (isPuffPrint ? 'puff-printing' : undefined);
 
   const selectCategory = (nextSelection: ProductSelection | null) => {
     setSelection(nextSelection);
@@ -334,7 +338,10 @@ export function ViewProducts() {
 
   const navigateDetails = (direction: -1 | 1) => {
     const nextItem = filteredItems[selectedItemIndex + direction];
-    if (nextItem) setSelectedItem(nextItem);
+    if (nextItem) {
+      setSelectedItem(nextItem);
+      detailDialogRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+    }
   };
 
   useEffect(() => {
@@ -435,7 +442,8 @@ export function ViewProducts() {
       {selectedItem && (
         <dialog
           ref={detailDialogRef}
-          className="work-detail"
+          className="work-detail view-product-detail"
+          data-lenis-prevent
           aria-labelledby="view-product-detail-title"
           aria-modal="true"
           onCancel={(event) => {
@@ -462,10 +470,11 @@ export function ViewProducts() {
                 src={selectedItem.image}
                 alt={selectedItem.alt}
                 fill
-                sizes="(max-width: 700px) 100vw, 56vw"
+                sizes="(max-width: 700px) calc(100vw - 4rem), (max-width: 1060px) 42vw, 430px"
                 quality={90}
                 style={{ objectPosition: selectedItem.imagePosition ?? 'center' }}
-                unoptimized={selectedItem.image.startsWith('data:') || selectedItem.image.startsWith('https://')}
+                unoptimized={selectedItem.image.startsWith('/media/products/')
+                  || selectedItem.image.startsWith('data:') || selectedItem.image.startsWith('https://')}
               />
             </div>
             <div className="work-detail__body">
@@ -485,24 +494,20 @@ export function ViewProducts() {
               {selectedItem.description && (
                 <p className="work-detail__description">{selectedItem.description}</p>
               )}
-              {selectedItem.specs?.filter((spec) => spec.label.trim() && spec.value.trim()).length ? (
-                <dl className="work-detail__specs">
-                  {selectedItem.specs
-                    .filter((spec) => spec.label.trim() && spec.value.trim())
-                    .map((spec) => (
-                      <div className="work-detail__spec" key={spec.label}>
-                        <dt>{spec.label}</dt>
-                        <dd>{spec.value}</dd>
+              {selectedSpecs.length > 0 && (
+                <section className="view-product-detail__specifications" aria-label="Specifications">
+                  <h3>Specifications</h3>
+                  <dl className="work-detail__specs">
+                    {selectedSpecs.map(({ label, value }) => (
+                      <div className="work-detail__spec" key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
                       </div>
                     ))}
-                </dl>
-              ) : null}
+                  </dl>
+                </section>
+              )}
               <div className="work-detail__actions">
-                {processArticle && (
-                  <Link href={workArticleHref(processArticle)} onClick={closeDetails}>
-                    Read the process article <span aria-hidden="true">↗</span>
-                  </Link>
-                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -510,12 +515,17 @@ export function ViewProducts() {
                     closeDetails();
                   }}
                 >
-                  Request a quote for this <span aria-hidden="true">↗</span>
+                  Request a quote <span aria-hidden="true">↗</span>
                 </button>
                 <a href={getWhatsAppLink(selectedItem)} target="_blank" rel="noopener noreferrer">
                   Chat on WhatsApp <span aria-hidden="true">↗</span>
                 </a>
               </div>
+              {processArticle && (
+                <Link className="view-product-detail__article" href={workArticleHref(processArticle)} onClick={closeDetails}>
+                  Read the process article <span aria-hidden="true">↗</span>
+                </Link>
+              )}
               <nav className="work-detail__navigation" aria-label="Browse filtered products">
                 <button
                   type="button"

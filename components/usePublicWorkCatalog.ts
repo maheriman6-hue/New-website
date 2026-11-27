@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   collection,
+  doc,
   onSnapshot,
   query,
   where,
@@ -10,7 +11,8 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { workItems, type WorkItem, type WorkSpec } from '@/data/work';
+import { PRODUCT_SAMPLE_IMPORT, workItems, type WorkItem, type WorkSpec } from '@/data/work';
+import { workArticles } from '@/data/work-articles';
 
 export type PublicCategory = {
   id: string;
@@ -48,12 +50,14 @@ export type PublicProduct = {
   order?: number;
   imagePosition?: string;
   imageFit?: 'contain' | 'cover';
+  processArticle?: WorkItem['processArticle'];
 };
 
 type CatalogData = {
   categories: PublicCategory[];
   subcategories: PublicSubcategory[];
   products: PublicProduct[];
+  samplesImported?: boolean;
 };
 
 type CatalogStatus = 'loading' | 'ready' | 'error';
@@ -150,6 +154,7 @@ function readProducts(snapshot: QuerySnapshot<DocumentData>): PublicProduct[] {
     const image = readText(data, 'image');
     const categoryId = readText(data, 'categoryId');
     if (!name || !image || !categoryId) return [];
+    const article = readText(data, 'processArticle');
 
     return [{
       id: document.id,
@@ -167,6 +172,7 @@ function readProducts(snapshot: QuerySnapshot<DocumentData>): PublicProduct[] {
       featured: readBoolean(data, 'featured'),
       inStock: readBoolean(data, 'inStock'),
       specs: readSpecs(data.specs),
+      processArticle: article === 'none' ? 'none' : workArticles.find(({ route }) => route === article)?.route,
       order: readNumber(data, 'order'),
       imagePosition: readText(data, 'imagePosition'),
       imageFit: data.imageFit === 'contain' || data.imageFit === 'cover'
@@ -224,6 +230,7 @@ export function createWorkItemsFromCatalog(catalog: CatalogData): WorkItem[] {
       featured: product.featured === true,
       inStock: product.inStock !== false,
       specs: product.specs,
+      processArticle: product.processArticle,
       order: product.order,
       imagePosition: product.imagePosition,
       imageFit: product.imageFit,
@@ -248,7 +255,7 @@ export function usePublicWorkCatalog() {
       if (!active || failed) return;
       setCatalog((current) => ({ ...current, [key]: value }));
       received.add(key);
-      if (received.size === 3) setStatus('ready');
+      if (received.size === 4) setStatus('ready');
     }
 
     function fail(error: Error) {
@@ -274,6 +281,11 @@ export function usePublicWorkCatalog() {
         (snapshot) => receive('products', readProducts(snapshot)),
         fail,
       ),
+      onSnapshot(
+        doc(db, 'siteContent', PRODUCT_SAMPLE_IMPORT),
+        (snapshot) => receive('samplesImported', snapshot.exists()),
+        fail,
+      ),
     );
 
     return () => {
@@ -282,7 +294,8 @@ export function usePublicWorkCatalog() {
     };
   }, []);
 
-  const hasManagedProducts = status === 'ready' && catalog.products.length > 0;
+  const samplesImported = catalog.samplesImported === true;
+  const hasManagedProducts = samplesImported || (status === 'ready' && catalog.products.length > 0);
   const items = useMemo(
     () => hasManagedProducts
       ? createWorkItemsFromCatalog(catalog)
@@ -293,6 +306,7 @@ export function usePublicWorkCatalog() {
   return {
     status,
     hasManagedProducts,
+    samplesImported,
     categories: catalog.categories,
     subcategories: catalog.subcategories,
     items,

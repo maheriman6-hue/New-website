@@ -1,4 +1,4 @@
-export type WorkArticleRoute = 'sublimation' | 'embroidery' | 'cutting' | 'stitching' | 'quality-checks' | 'fabric-selection' | 'packing';
+export type WorkArticleRoute = 'sublimation' | 'embroidery' | 'cutting' | 'stitching' | 'quality-checks' | 'fabric-selection' | 'packing' | 'puff-printing';
 
 export type WorkArticle = {
   slug: string;
@@ -64,6 +64,13 @@ export const workArticles: WorkArticle[] = [
     image: '/media/zateef-delivery.webp',
     imageAlt: 'Branded Zateef International apparel boxes and packed clothing',
     placeholderColors: ['#3a3532', '#121110'],
+  },
+  {
+    slug: 'puff-printing',
+    route: 'puff-printing',
+    title: 'Puff printing',
+    summary: 'See how screen-printed ink rises during curing, and what to check on a hoodie sample before approving production.',
+    placeholderColors: ['#682d36', '#260f16'],
   },
 ];
 

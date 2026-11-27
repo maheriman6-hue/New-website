@@ -1,5 +1,10 @@
 import type { WorkArticle, WorkArticleRoute } from './work-articles';
 
+export const puffPrintingImage = {
+  image: '/media/work/puff-printing.webp',
+  imageAlt: 'Close-up of raised cream puff ink on burgundy fleece beside a screen-printing frame',
+};
+
 export const workCardImages: Record<WorkArticleRoute, Pick<WorkArticle, 'image' | 'mobileImage' | 'imageAlt'>> = {
   sublimation: {
     image: '/media/work/sublimation-desktop.png',
@@ -30,4 +35,5 @@ export const workCardImages: Record<WorkArticleRoute, Pick<WorkArticle, 'image' 
     image: '/media/work/packing.png',
     imageAlt: 'Illustration of folded apparel being placed into a kraft shipping box',
   },
+  'puff-printing': puffPrintingImage,
 };

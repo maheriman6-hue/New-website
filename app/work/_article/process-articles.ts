@@ -161,7 +161,7 @@ const storyPhotos = {
 } satisfies Record<ProcessStoryKind, readonly [string, string]>;
 
 for (const article of workArticles) {
-  if (article.route === 'sublimation' || article.route === 'embroidery') continue;
+  if (article.route === 'sublimation' || article.route === 'embroidery' || article.route === 'puff-printing') continue;
 
   const [name, alt] = storyPhotos[article.route];
   processArticles.set(article.route, {

@@ -1,3 +1,4 @@
+import { workArticles } from '@/data/work-articles';
 import type { SectionConfig, SectionKey, SelectField } from './adminTypes';
 
 const visibleField = {
@@ -94,6 +95,13 @@ export const adminSections = {
         type: 'textarea',
         label: 'Product specifications',
         helperText: 'Optional: enter one item per line as “Label: Value”, for example “Fabric: Cotton”.',
+      },
+      {
+        key: 'processArticle',
+        type: 'select',
+        label: 'Process article',
+        options: ['automatic', 'none', ...workArticles.map(({ route }) => route)],
+        defaultValue: 'automatic',
       },
       { key: 'badge', type: 'text', label: 'Badge text (for example New or Sale)' },
       { key: 'imagePosition', type: 'text', label: 'Image position (CSS object-position)' },

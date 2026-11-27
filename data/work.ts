@@ -1,3 +1,7 @@
+import type { WorkArticleRoute } from './work-articles';
+
+export const PRODUCT_SAMPLE_IMPORT = 'product-sample-import-v1';
+
 export type WorkCategory = string;
 
 export const WORK_SUBCATEGORIES = {
@@ -49,6 +53,7 @@ export type WorkItem = {
   imagePosition?: string;
   imageFit?: 'contain' | 'cover';
   specs?: WorkSpec[];
+  processArticle?: WorkArticleRoute | 'none';
 };
 
 export const workItems: WorkItem[] = [
@@ -82,6 +87,10 @@ export const workItems: WorkItem[] = [
     meta: 'STREETWEAR — HOODIE — 2026',
     description: 'A premium cotton hoodie with a modern fit, made to your design.',
     imageFit: 'contain',
+    specs: [
+      { label: 'Fabric', value: 'Cotton' },
+      { label: 'Fit', value: 'Modern fit' },
+    ],
   },
   {
     slug: 'stitching-floor',
