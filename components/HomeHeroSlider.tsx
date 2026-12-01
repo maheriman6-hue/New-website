@@ -13,8 +13,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react';
 import { db } from '@/lib/firebase';
 import {
-  approvedHeroArtwork, approvedHeroDisplay, approvedHeroImageFields,
-  hasApprovedHeroArtwork, isPreviousHeroArtwork, needsApprovedHeroImageUpdate,
+  approvedHeroArtwork, approvedHeroDisplay,
+  HERO_ARTWORK_REVISION, isApprovedHeroArtworkId, isPreviousHeroArtwork, needsApprovedHeroImageUpdate,
 } from '@/data/home-hero-artwork';
 
 type HeroLinkType = 'None' | 'Category' | 'Subcategory' | 'Product' | 'Custom URL';
@@ -275,7 +275,9 @@ function SlideImage({ slide, priority }: { slide: HeroSlide; priority: boolean }
 
 export function HomeHeroSlider() {
   const maskId = `hero-strip-mask-${useId().replaceAll(':', '')}`;
-  const [allSlides, setAllSlides] = useState<HeroSlide[]>(DEFAULT_HERO_SLIDES);
+  const [savedSlides, setSavedSlides] = useState<HeroSlide[] | null>(null);
+  const [heroArtworkRevision, setHeroArtworkRevision] = useState<number>();
+  const [hasInstalledArtwork, setHasInstalledArtwork] = useState(false);
   const [targets, setTargets] = useState<LinkTargets>(EMPTY_TARGETS);
   const [intervalSeconds, setIntervalSeconds] = useState(3);
   const [activeSlideId, setActiveSlideId] = useState<string | null>(null);
@@ -293,26 +295,28 @@ export function HomeHeroSlider() {
 
   useEffect(() => {
     const unsubscribers = [
-      onSnapshot(collection(db, 'heroSlides'), (snapshot) => {
+      onSnapshot(query(collection(db, 'heroSlides'), where('visible', '==', true)), (snapshot) => {
         const records = snapshot.docs.map((document) => ({ id: document.id, fields: document.data() }));
-        const installed = hasApprovedHeroArtwork(records.map(({ id, fields }) => ({ id, artworkRevision: fields.artworkRevision })));
-        const hasPreviousArtwork = records.some(({ id, fields }) =>
-          isPreviousHeroArtwork(fields.artworkRevision) && approvedHeroArtwork.some((artwork) => artwork.id === id));
-        if (!installed && !hasPreviousArtwork) {
-          setAllSlides(DEFAULT_HERO_SLIDES);
-          return;
-        }
-        setAllSlides(records.flatMap(({ id, fields }) => {
+        setHasInstalledArtwork(records.some(({ id, fields }) => (
+          isApprovedHeroArtworkId(id) && (fields.artworkRevision === HERO_ARTWORK_REVISION
+            || isPreviousHeroArtwork(fields.artworkRevision))
+        )));
+        setSavedSlides(records.flatMap(({ id, fields }) => {
           const replacement = isPreviousHeroArtwork(fields.artworkRevision)
             && needsApprovedHeroImageUpdate(id, fields.artworkRevision)
             && approvedHeroArtwork.find((artwork) => artwork.id === id);
-          const slide = parseHeroSlide(id, replacement ? { ...fields, ...approvedHeroImageFields(replacement) } : fields);
+          const slide = parseHeroSlide(id, replacement ? {
+            ...fields,
+            ...(typeof fields.image === 'string' && fields.image.startsWith('/') ? { image: replacement.image } : {}),
+            ...(typeof fields.imageDesktop === 'string' && fields.imageDesktop.startsWith('/') ? { imageDesktop: replacement.imageDesktop } : {}),
+          } : fields);
           return slide ? [slide] : [];
         }));
       }, (error) => {
         console.error('Could not load the homepage hero slides.', error);
       }),
       onSnapshot(doc(db, 'settings', 'site'), (snapshot) => {
+        setHeroArtworkRevision(snapshot.data()?.heroArtworkRevision);
         const interval = snapshot.data()?.heroInterval;
         if (typeof interval === 'number' && Number.isFinite(interval) && interval > 0) {
           setIntervalSeconds(interval);
@@ -349,6 +353,10 @@ export function HomeHeroSlider() {
     if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
   }, []);
 
+  const allSlides = (heroArtworkRevision === HERO_ARTWORK_REVISION || hasInstalledArtwork)
+    ? savedSlides ?? DEFAULT_HERO_SLIDES
+    : DEFAULT_HERO_SLIDES;
+
   const slides = useMemo(() => {
     const configuredSlides = allSlides
       .filter((slide) => (
@@ -360,9 +368,7 @@ export function HomeHeroSlider() {
         (left.order ?? Number.MAX_SAFE_INTEGER) - (right.order ?? Number.MAX_SAFE_INTEGER)
         || left.id.localeCompare(right.id)
       ));
-    return configuredSlides.length > 0
-        ? [BRAND_INTRO_SLIDE, ...configuredSlides]
-      : [];
+    return [BRAND_INTRO_SLIDE, ...configuredSlides];
   }, [allSlides, now]);
   const activeSlidePosition = slides.findIndex((slide) => slide.id === activeSlideId);
   const activeSlideIndex = activeSlidePosition >= 0 ? activeSlidePosition : 0;

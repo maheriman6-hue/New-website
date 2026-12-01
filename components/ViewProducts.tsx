@@ -392,7 +392,7 @@ export function ViewProducts() {
               </div>
               <button
                 type="button"
-                className="view-products__filters-button"
+                className="view-products__fi+lters-button"
                 aria-haspopup="dialog"
                 onClick={() => browseDialogRef.current?.showModal()}
               >

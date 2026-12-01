@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
+import { approvedHeroArtwork } from '@/data/home-hero-artwork';
 import {
   createEntranceTimeline,
   ENTRANCE_EASE,
@@ -27,11 +28,11 @@ const statementLines: StatementWord[][] = [
   [{ text: 'STILL.' }],
 ];
 
-const imageChips = [
-  { src: '/media/sportswear-hero.jpg', alt: 'Sportswear models' },
-  { src: '/media/streetwear-hero.jpg', alt: 'Streetwear hoodie' },
-  { src: '/media/stiching.webp', alt: 'Hands stitching fabric' },
-];
+const imageChips = new Map([
+  [1, { id: 'approved-hero-sportswear', position: '85% center', wide: false }],
+  [3, { id: 'approved-hero-streetwear', position: 'right center', wide: true }],
+  [5, { id: 'approved-hero-stitching', position: 'right center', wide: false }],
+]);
 
 export function IntroStatement() {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -181,38 +182,40 @@ export function IntroStatement() {
         className="intro-statement__headline"
         aria-label="We build sportswear and streetwear for brands that refuse to stand still."
       >
-        {statementLines.map((line, lineIndex) => (
-          <span className="intro-statement__line" key={`line-${lineIndex}`}>
-            {line.map((word, wordIndex) => (
-              <span
-                className={[
-                  'intro-statement__word',
-                  word.accent ? 'is-accent' : '',
-                  word.italic ? 'is-italic' : '',
-                ].filter(Boolean).join(' ')}
-                key={`${lineIndex}-${wordIndex}`}
-                aria-hidden="true"
-              >
-                {word.text}
-              </span>
-            ))}
-            {lineIndex === 1 && (
-              <span className="intro-statement__chip">
-                <Image src={imageChips[0].src} alt={imageChips[0].alt} fill sizes="112px" />
-              </span>
-            )}
-            {lineIndex === 3 && (
-              <span className="intro-statement__chip intro-statement__chip--wide">
-                <Image src={imageChips[1].src} alt={imageChips[1].alt} fill sizes="150px" />
-              </span>
-            )}
-            {lineIndex === 5 && (
-              <span className="intro-statement__chip">
-                <Image src={imageChips[2].src} alt={imageChips[2].alt} fill sizes="112px" />
-              </span>
-            )}
-          </span>
-        ))}
+        {statementLines.map((line, lineIndex) => {
+          const chip = imageChips.get(lineIndex);
+          const artwork = chip && approvedHeroArtwork.find(({ id }) => id === chip.id);
+          return (
+            <span className="intro-statement__line" key={`line-${lineIndex}`}>
+              {line.map((word, wordIndex) => (
+                <span
+                  className={[
+                    'intro-statement__word',
+                    word.accent ? 'is-accent' : '',
+                    word.italic ? 'is-italic' : '',
+                  ].filter(Boolean).join(' ')}
+                  key={`${lineIndex}-${wordIndex}`}
+                  aria-hidden="true"
+                >
+                  {word.text}
+                </span>
+              ))}
+              {chip && artwork && (
+                <span className={`intro-statement__chip${chip.wide ? ' intro-statement__chip--wide' : ''}`}>
+                  <Image
+                    src={artwork.imageDesktop}
+                    alt={artwork.alt}
+                    fill
+                    sizes={chip.wide
+                      ? '(max-width: 700px) 85px, (max-width: 1900px) 9.5vw, 183px'
+                      : '(max-width: 700px) 65px, (max-width: 1900px) 7vw, 134px'}
+                    style={{ objectPosition: chip.position }}
+                  />
+                </span>
+              )}
+            </span>
+          );
+        })}
       </h2>
 
       <div className="intro-statement__copy">

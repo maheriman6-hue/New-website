@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import ImageKit from 'imagekit';
+import { getImageKitPath } from '@/lib/imageKitPath';
 
 export const runtime = 'nodejs';
 
@@ -199,21 +200,34 @@ export async function DELETE(request: Request) {
   } catch {
     return jsonError('Invalid image deletion request.', 400);
   }
-  if (
-    typeof body !== 'object'
-    || body === null
-    || !('fileId' in body)
-    || typeof body.fileId !== 'string'
-    || body.fileId.length === 0
-    || body.fileId.length > 200
-  ) {
-    return jsonError('A valid ImageKit file ID is required.', 400);
+  if (typeof body !== 'object' || body === null) {
+    return jsonError('An ImageKit file ID or URL is required.', 400);
+  }
+  const fileId = 'fileId' in body && typeof body.fileId === 'string' ? body.fileId.trim() : '';
+  const path = 'url' in body && typeof body.url === 'string' ? getImageKitPath(body.url) : null;
+  if (fileId.length > 200 || (!fileId && !path)) {
+    return jsonError('A valid ImageKit file ID or URL is required.', 400);
   }
 
   try {
-    await imageKit.deleteFile(body.fileId);
+    let id = fileId;
+    if (!id && path) {
+      const separator = path.lastIndexOf('/');
+      const files = await imageKit.listFiles({
+        path: path.slice(0, separator + 1),
+        name: path.slice(separator + 1),
+        type: 'file',
+      });
+      const exact = files.find((file) => file.type === 'file' && file.filePath === path);
+      if (exact?.type === 'file') id = exact.fileId;
+    }
+    if (id) await imageKit.deleteFile(id);
     return new Response(null, { status: 204 });
   } catch (error) {
+    if (error && typeof error === 'object' && '$ResponseMetadata' in error
+      && (error.$ResponseMetadata as { statusCode?: number })?.statusCode === 404) {
+      return new Response(null, { status: 204 });
+    }
     console.error('ImageKit image deletion failed.', error);
     return jsonError('ImageKit could not delete this image.', 502);
   }

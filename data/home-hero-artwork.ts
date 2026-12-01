@@ -106,11 +106,6 @@ export function approvedHeroImageFields(slide: {
   };
 }
 
-export function hasApprovedHeroArtwork(slides: readonly { id: string; artworkRevision?: unknown }[]) {
-  return slides.some(({ id, artworkRevision }) =>
-    artworkRevision === HERO_ARTWORK_REVISION && isApprovedHeroArtworkId(id));
-}
-
 export function isPreviousHeroArtwork(revision: unknown) {
   return typeof revision === 'number' && revision >= 2 && revision < HERO_ARTWORK_REVISION;
 }

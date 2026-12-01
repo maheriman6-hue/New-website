@@ -29,10 +29,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { auth, db, storage } from '@/lib/firebase';
 import { getProductSampleImportVersion, PRODUCT_SAMPLE_IMPORTS, WORK_SUBCATEGORIES, workItems, type WorkItem } from '@/data/work';
+import { getImageKitPath } from '@/lib/imageKitPath';
 import { getPendingProductSamples } from '@/data/product-samples';
 import {
-  approvedHeroArtwork, approvedHeroDisplay, approvedHeroImageFields, hasApprovedHeroArtwork,
-  HERO_ARTWORK_REVISION, isApprovedHeroArtworkId, needsApprovedHeroImageUpdate,
+  approvedHeroArtwork, approvedHeroDisplay, approvedHeroImageFields,
+  HERO_ARTWORK_REVISION, isApprovedHeroArtworkId, isPreviousHeroArtwork, needsApprovedHeroImageUpdate,
 } from '@/data/home-hero-artwork';
 import { workArticles } from '@/data/work-articles';
 import { adminSections } from './adminConfig';
@@ -192,6 +193,65 @@ function friendlyError(error: unknown, fallback: string) {
 async function loadCollection<T extends AdminRecord>(name: CollectionName): Promise<T[]> {
   const snapshot = await getDocs(collection(db, name));
   return snapshot.docs.map((document) => readRecord<T>(document.id, document.data()));
+}
+
+async function loadHeroSlides() {
+  const settings = doc(db, 'settings', 'site');
+  const current = await getDocsFromServer(collection(db, 'heroSlides'));
+  if ((await getDoc(settings)).data()?.heroArtworkRevision === HERO_ARTWORK_REVISION) {
+    return current.docs.map((slide) => readRecord<HeroSlideDocument>(slide.id, slide.data()));
+  }
+  await runTransaction(db, async (transaction) => {
+    if ((await transaction.get(settings)).data()?.heroArtworkRevision === HERO_ARTWORK_REVISION) return;
+
+    const references = approvedHeroArtwork.map(({ id }) => doc(db, 'heroSlides', id));
+    const slides = await Promise.all(references.map((reference) => transaction.get(reference)));
+    const hasInstalledSlides = slides.some((slide) => {
+      const revision = slide.data()?.artworkRevision;
+      return revision === HERO_ARTWORK_REVISION || isPreviousHeroArtwork(revision);
+    });
+    const olderSlides = hasInstalledSlides ? [] : current.docs.filter(({ id }) => !isApprovedHeroArtworkId(id));
+    const olderSnapshots = await Promise.all(olderSlides.map(({ ref }) => transaction.get(ref)));
+    const now = currentTimestamp();
+
+    for (const snapshot of olderSnapshots) {
+      if (snapshot.exists() && snapshot.data().visible !== false) {
+        transaction.update(snapshot.ref, { visible: false });
+      }
+    }
+
+    approvedHeroArtwork.forEach(({ id, ...artwork }, index) => {
+      const existing = slides[index].data();
+      if (!existing) {
+        // An installed slideshow can already have intentionally deleted slides.
+        if (!hasInstalledSlides) {
+          transaction.set(references[index], {
+            ...artwork, ...approvedHeroDisplay, ...approvedHeroImageFields(artwork),
+            artworkRevision: HERO_ARTWORK_REVISION, createdAt: now, updatedAt: now,
+          });
+        }
+        return;
+      }
+      const revision = existing.artworkRevision;
+      if (needsApprovedHeroImageUpdate(id, revision)) {
+        const updateMobile = typeof existing.image === 'string' && existing.image.startsWith('/');
+        const updateDesktop = typeof existing.imageDesktop === 'string' && existing.imageDesktop.startsWith('/');
+        transaction.set(references[index], {
+          ...(updateMobile ? { image: artwork.image } : {}),
+          ...(updateDesktop ? { imageDesktop: artwork.imageDesktop } : {}),
+          visible: existing.visible !== false,
+          artworkRevision: HERO_ARTWORK_REVISION,
+          updatedAt: now,
+        }, { merge: true });
+      } else if (existing.visible === undefined) {
+        transaction.update(references[index], { visible: true });
+      }
+    });
+
+    transaction.set(settings, { heroArtworkRevision: HERO_ARTWORK_REVISION }, { merge: true });
+  });
+  const snapshot = await getDocsFromServer(collection(db, 'heroSlides'));
+  return snapshot.docs.map((slide) => readRecord<HeroSlideDocument>(slide.id, slide.data()));
 }
 
 function editableDraft(fields: FieldConfig[], record?: AdminRecord): EditableDraft {
@@ -454,7 +514,7 @@ async function createInlineImageFallback(file: Blob, maxDataUrlLength: number): 
   throw new Error('Image upload failed and the compressed fallback exceeds the safe Firestore size limit. Choose a smaller image.');
 }
 
-async function deleteImageKitFile(fileId: string) {
+async function deleteImageKitFile(fileId: string, url?: string) {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in again to remove the unused image.');
   const response = await fetch('/api/admin/images', {
@@ -463,7 +523,7 @@ async function deleteImageKitFile(fileId: string) {
       Authorization: `Bearer ${await user.getIdToken()}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ fileId }),
+    body: JSON.stringify({ fileId, url }),
   });
   if (!response.ok) {
     const result: unknown = await response.json().catch(() => null);
@@ -474,6 +534,44 @@ async function deleteImageKitFile(fileId: string) {
       && typeof result.error === 'string'
     ) ? result.error : 'Could not remove the unused ImageKit image.';
     throw new Error(message);
+  }
+}
+
+function getImageKitAssets(record: AdminRecord) {
+  return (['image', 'imageDesktop'] as const).flatMap((key) => {
+    const value = record[key];
+    const url = typeof value === 'string' ? value : '';
+    const storedId = record[key + 'FileId'];
+    const fileId = typeof storedId === 'string' ? storedId : '';
+    const path = getImageKitPath(url);
+    return fileId || path ? [{ fileId, url, path }] : [];
+  });
+}
+
+function loadImageCleanupJobs() {
+  return getDocsFromServer(collection(db, 'imageCleanup'));
+}
+
+async function cleanUpDeletedImages(jobs: Awaited<ReturnType<typeof loadImageCleanupJobs>>) {
+  if (jobs.empty) return;
+
+  const snapshots = await Promise.all(COLLECTIONS.filter((section) => section !== 'subscribers')
+    .map((section) => getDocsFromServer(collection(db, section))));
+  const remainingAssets = snapshots.flatMap((snapshot) => snapshot.docs.flatMap((item) =>
+    getImageKitAssets(readRecord(item.id, item.data())),
+  ));
+
+  const outcomes = await Promise.allSettled(jobs.docs.map(async (job) => {
+    for (const asset of getImageKitAssets(readRecord(job.id, job.data()))) {
+      const shared = remainingAssets.some((other) =>
+        (asset.fileId && other.fileId === asset.fileId) || (asset.path && other.path === asset.path),
+      );
+      if (!shared) await deleteImageKitFile(asset.fileId, asset.url);
+    }
+    await deleteDoc(job.ref);
+  }));
+  if (outcomes.some(({ status }) => status === 'rejected')) {
+    throw new Error('Some ImageKit files could not be removed.');
   }
 }
 
@@ -539,6 +637,7 @@ function getItemMeta(
 export default function AdminDashboard() {
   const router = useRouter();
   const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [heroLoadError, setHeroLoadError] = useState('');
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
   const [sampleImportVersion, setSampleImportVersion] = useState(0);
   const [productCategory, setProductCategory] = useState('');
@@ -560,7 +659,6 @@ export default function AdminDashboard() {
   const [cropRequest, setCropRequest] = useState<CropRequest | null>(null);
   const [heroIntervalInput, setHeroIntervalInput] = useState('3');
   const [savingHeroInterval, setSavingHeroInterval] = useState(false);
-  const [replacingHeroArtwork, setReplacingHeroArtwork] = useState(false);
   const [generatingSlugs, setGeneratingSlugs] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   const toastTimer = useRef<number | null>(null);
@@ -651,16 +749,39 @@ export default function AdminDashboard() {
             loadCollection<CategoryDocument>('categories'),
             loadCollection<SubcategoryDocument>('subcategories'),
             loadCollection<ProductDocument>('products'),
-            loadCollection<HeroSlideDocument>('heroSlides'),
+            loadHeroSlides().then(
+              (slides) => ({ slides, error: '' }),
+              (error: unknown) => ({
+                slides: [],
+                error: error instanceof FirebaseError && error.code === 'permission-denied'
+                  ? 'Hero is unavailable until the slideshow Firestore rules are published.'
+                  : 'Could not load the slideshow. Reload the dashboard to retry.',
+              }),
+            ),
             loadCollection<MediaDocument>('media'),
             loadCollection<SubscriberDocument>('subscribers'),
             Promise.all(PRODUCT_SAMPLE_IMPORTS.map((id) => getDoc(doc(db, 'siteContent', id)))),
           ]);
           if (!active || currentAuthChangeId !== authChangeId) return;
-          const loadedData = { categories, subcategories, products, heroSlides, media, subscribers };
+          const loadedData = { categories, subcategories, products, heroSlides: heroSlides.slides, media, subscribers };
           setData(loadedData);
+          setHeroLoadError(heroSlides.error);
           setSampleImportVersion(getProductSampleImportVersion(importMarkers.filter((snapshot) => snapshot.exists()).map(({ id }) => id)));
           setLoadState('ready');
+          void loadImageCleanupJobs().then(
+            (jobs) => {
+              if (!active || currentAuthChangeId !== authChangeId) return;
+              void cleanUpDeletedImages(jobs).catch((error: unknown) => {
+                if (!active || currentAuthChangeId !== authChangeId) return;
+                console.warn('ImageKit cleanup is pending.', error);
+                showToast('ImageKit cleanup is pending. Reload the dashboard to retry.', true);
+              });
+            },
+            (error: unknown) => {
+              console.warn('Could not check for pending ImageKit cleanup jobs.', error);
+            },
+          );
+          if (heroSlides.error) return;
           void getDoc(doc(db, 'settings', 'site')).then((settingsSnapshot) => {
             if (!active || currentAuthChangeId !== authChangeId) return;
             const interval = settingsSnapshot.data()?.heroInterval;
@@ -1127,61 +1248,6 @@ export default function AdminDashboard() {
     }
   }
 
-  async function replaceHeroArtwork() {
-    const isUpdate = data.heroSlides.some(({ id }) => isApprovedHeroArtworkId(id));
-    const confirmation = isUpdate
-      ? 'Apply the latest approved slideshow images?'
-      : 'Install the five approved slides and remove other visible Hero slides? The built-in red opening is separate.';
-    if (!window.confirm(confirmation)) return;
-
-    setReplacingHeroArtwork(true);
-    try {
-      const collectionRef = collection(db, 'heroSlides');
-      const snapshot = await getDocsFromServer(collectionRef);
-      const currentSlides = snapshot.docs.map((item) => readRecord<HeroSlideDocument>(item.id, item.data()));
-      if (hasApprovedHeroArtwork(currentSlides)) {
-        setData((current) => ({
-          ...current,
-          heroSlides: currentSlides,
-        }));
-        showToast('The approved slideshow is already installed.');
-        return;
-      }
-
-      const now = currentTimestamp();
-      const batch = writeBatch(db);
-      const upgrading = currentSlides.some(({ id }) => isApprovedHeroArtworkId(id));
-      const retainedSlides = currentSlides.flatMap((record) => {
-        if (isApprovedHeroArtworkId(record.id)) return [];
-        if (upgrading || record.visible === false) return [record];
-        batch.delete(doc(collectionRef, record.id));
-        return [];
-      });
-      const newSlides = approvedHeroArtwork.map(({ id, ...slide }) => {
-        const previous = currentSlides.find((record) => record.id === id);
-        if (previous && !needsApprovedHeroImageUpdate(id, previous.artworkRevision)) return previous;
-        const { id: previousId, ...previousFields } = previous ?? {};
-        const fields = {
-          ...slide, ...approvedHeroDisplay, ...previousFields,
-          ...approvedHeroImageFields(slide),
-          imageFileId: '', imageDesktopFileId: '',
-          artworkRevision: HERO_ARTWORK_REVISION,
-          createdAt: previous?.createdAt ?? now, updatedAt: now,
-        };
-        batch.set(doc(collectionRef, previousId ?? id), fields);
-        return { id, ...fields };
-      });
-
-      await batch.commit();
-      setData((current) => ({ ...current, heroSlides: [...newSlides, ...retainedSlides] }));
-      showToast('Approved slideshow images updated.');
-    } catch (error) {
-      showToast(friendlyError(error, 'Could not replace the slideshow. Check your admin session and Firestore permissions.'), true);
-    } finally {
-      setReplacingHeroArtwork(false);
-    }
-  }
-
   const pendingSamples = getPendingProductSamples(sampleImportVersion);
 
   async function importExistingWork(sampleToEdit?: WorkItem) {
@@ -1389,13 +1455,24 @@ export default function AdminDashboard() {
         }
       }
 
-      await Promise.all([
-        deleteDoc(doc(db, section, record.id)),
-        ...relatedUpdates,
-      ]);
+      const reference = doc(db, section, record.id);
+      const job = doc(collection(db, 'imageCleanup'));
+      const deletion = runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference);
+        if (!snapshot.exists()) return null;
+        const deletedRecord = readRecord(snapshot.id, snapshot.data());
+        if (getImageKitAssets(deletedRecord).length) {
+          const fields = Object.fromEntries(['image', 'imageDesktop', 'imageFileId', 'imageDesktopFileId']
+            .flatMap((key) => typeof deletedRecord[key] === 'string' ? [[key, deletedRecord[key]]] : []));
+          transaction.set(job, fields);
+        }
+        transaction.delete(reference);
+        return deletedRecord;
+      });
+      const [deletedRecord] = await Promise.all([deletion, ...relatedUpdates]);
 
       let imageCleanupFailed = false;
-      for (const imageUrl of getImageUrls(record)) {
+      for (const imageUrl of deletedRecord ? getImageUrls(deletedRecord) : []) {
         if (!imageUrl.startsWith('https://firebasestorage.googleapis.com/')) continue;
         const imageIsShared = COLLECTIONS.some((imageSection) => (
           data[imageSection].some((item) => (
@@ -1419,18 +1496,11 @@ export default function AdminDashboard() {
           }
         }
       }
-      for (const imageFileId of getImageFileIds(record)) {
-        const imageIsShared = COLLECTIONS.some((imageSection) => (
-          data[imageSection].some((item) => (
-            !(imageSection === section && item.id === record.id)
-            && getImageFileIds(item).includes(imageFileId)
-          ))
-        ));
-        if (imageIsShared) continue;
+      if (deletedRecord && getImageKitAssets(deletedRecord).length) {
         try {
-          await deleteImageKitFile(imageFileId);
+          await cleanUpDeletedImages(await loadImageCleanupJobs());
         } catch (error) {
-          console.error('Admin record deleted, but its ImageKit image could not be removed.', error);
+          console.error('Admin record deleted, but ImageKit cleanup is pending.', error);
           imageCleanupFailed = true;
         }
       }
@@ -1828,6 +1898,9 @@ export default function AdminDashboard() {
   }
 
   function renderRows() {
+    if (contentSection === 'heroSlides' && heroLoadError) {
+      return <p role="status">{heroLoadError}</p>;
+    }
     if (visibleRows.length === 0) {
       if (visibleSamples.length > 0) return null;
       const searching = Boolean(searchQuery || activeCategory);
@@ -1994,16 +2067,6 @@ export default function AdminDashboard() {
           <div className={styles.buttonGroup}>
             {contentSection === 'heroSlides' && (
               <>
-                {!hasApprovedHeroArtwork(data.heroSlides) && (
-                  <button
-                    className={`${styles.button} ${styles.redButton}`}
-                    type="button"
-                    disabled={replacingHeroArtwork}
-                    onClick={() => void replaceHeroArtwork()}
-                  >
-                    {replacingHeroArtwork ? 'Applying…' : 'Apply approved slideshow'}
-                  </button>
-                )}
                 <label className={styles.heroInterval}>
                   Slide duration (seconds)
                   <input
@@ -2017,7 +2080,7 @@ export default function AdminDashboard() {
                 <button
                   className={styles.button}
                   type="button"
-                  disabled={savingHeroInterval}
+                    disabled={savingHeroInterval || Boolean(heroLoadError)}
                   onClick={() => void saveHeroInterval()}
                 >
                   {savingHeroInterval ? 'Saving…' : 'Save duration'}
@@ -2054,6 +2117,7 @@ export default function AdminDashboard() {
             <button
               className={`${styles.button} ${styles.redButton}`}
               type="button"
+              disabled={contentSection === 'heroSlides' && Boolean(heroLoadError)}
               onClick={() => openDrawer()}
             >
               <Icon name="plus" size={16} />

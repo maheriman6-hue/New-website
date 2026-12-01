@@ -33,6 +33,20 @@ service cloud.firestore {
       allow create, update, delete: if hasRecentOwnerAuthentication();
     }
 
+    match /heroSlides/{docId} {
+      allow read: if isAdmin() || resource.data.visible == true;
+      allow write: if isAdmin();
+    }
+
+    match /settings/site {
+      allow get: if true;
+      allow write: if isAdmin();
+    }
+
+    match /imageCleanup/{docId} {
+      allow read, write: if isAdmin();
+    }
+
     match /media/{docId} {
       allow read: if hasRecentOwnerAuthentication() || resource.data.visible == true;
       allow create, update, delete: if hasRecentOwnerAuthentication();
