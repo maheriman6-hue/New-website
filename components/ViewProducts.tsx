@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { WORK_SUBCATEGORIES, type WorkItem } from '@/data/work';
-import { productSamples } from '@/data/product-samples';
+import { getPendingProductSamples } from '@/data/product-samples';
 import { workArticleHref } from '@/data/work-articles';
 import { usePublicWorkCatalog } from '@/components/usePublicWorkCatalog';
 import { QuoteRequestModal } from '@/components/QuoteRequestModal';
@@ -202,9 +202,9 @@ function ProductGrid({
 export function ViewProducts() {
   const catalog = usePublicWorkCatalog();
   const items = useMemo(() => {
-    if (catalog.samplesImported) return catalog.items;
     const existingSlugs = new Set(catalog.items.map((item) => item.slug));
-    const samples = productSamples.filter((sample) => !existingSlugs.has(sample.slug)).map((sample) => {
+    const pendingSamples = getPendingProductSamples(catalog.sampleImportVersion);
+    const samples = pendingSamples.filter((sample) => !existingSlugs.has(sample.slug)).map((sample) => {
       if (!catalog.hasManagedProducts) return sample;
       const categorySlug = taxonomySlug(sample.category);
       const category = catalog.categories.find((entry) =>
@@ -222,7 +222,7 @@ export function ViewProducts() {
       };
     });
     return [...samples, ...catalog.items];
-  }, [catalog.items, catalog.categories, catalog.subcategories, catalog.hasManagedProducts, catalog.samplesImported]);
+  }, [catalog.items, catalog.categories, catalog.subcategories, catalog.hasManagedProducts, catalog.sampleImportVersion]);
   const [selection, setSelection] = useState<ProductSelection | null>(null);
   const [search, setSearch] = useState('');
   const [selectedItem, setSelectedItem] = useState<WorkItem | null>(null);
@@ -307,9 +307,15 @@ export function ViewProducts() {
   }, [activeSelection, activeType, items, search, typeOptions]);
 
   const filterKey = activeType?.key ?? activeCategory?.key ?? 'all';
-  const selectedItemIndex = selectedItem
-    ? filteredItems.findIndex((item) => item.slug === selectedItem.slug)
-    : -1;
+  const categoryItems = selectedItem
+    ? items.filter((item) => getCategoryKey(item) === getCategoryKey(selectedItem))
+    : [];
+  const selectedType = selectedItem ? getTypeKey(selectedItem) : undefined;
+  const relatedItems = categoryItems.filter((item) => item.slug !== selectedItem?.slug);
+  const sameType = selectedType ? relatedItems.filter((item) => getTypeKey(item) === selectedType) : [];
+  const recommendations = [...sameType, ...relatedItems.filter((item) => !sameType.includes(item))].slice(0, 3);
+  const detailItems = filteredItems.some((item) => item.slug === selectedItem?.slug) ? filteredItems : categoryItems;
+  const selectedItemIndex = detailItems.findIndex((item) => item.slug === selectedItem?.slug);
   const selectedSpecs = selectedItem?.specs?.filter(({ label, value }) => label.trim() && value.trim()) ?? [];
   const isPuffPrint = selectedItem && [selectedItem.title, ...selectedSpecs.map(({ value }) => value)]
     .some((value) => /\bpuff[\s-]+print/i.test(value));
@@ -319,6 +325,7 @@ export function ViewProducts() {
 
   const selectCategory = (nextSelection: ProductSelection | null) => {
     setSelection(nextSelection);
+    if (!nextSelection) setSearch('');
     browseDialogRef.current?.close();
     const results = resultsRef.current;
     if (results && results.getBoundingClientRect().top < 96) {
@@ -336,12 +343,14 @@ export function ViewProducts() {
     setSelectedItem(null);
   };
 
+  const showProductDetails = (item: WorkItem) => {
+    setSelectedItem(item);
+    detailDialogRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
   const navigateDetails = (direction: -1 | 1) => {
-    const nextItem = filteredItems[selectedItemIndex + direction];
-    if (nextItem) {
-      setSelectedItem(nextItem);
-      detailDialogRef.current?.scrollTo({ top: 0, behavior: 'instant' });
-    }
+    const nextItem = detailItems[selectedItemIndex + direction];
+    if (nextItem) showProductDetails(nextItem);
   };
 
   useEffect(() => {
@@ -393,7 +402,7 @@ export function ViewProducts() {
                 className="view-products__search"
                 type="search"
                 aria-label="Search products"
-                placeholder="Search products or processes"
+                placeholder="Search products"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
@@ -526,7 +535,7 @@ export function ViewProducts() {
                   Read the process article <span aria-hidden="true">↗</span>
                 </Link>
               )}
-              <nav className="work-detail__navigation" aria-label="Browse filtered products">
+              <nav className="work-detail__navigation" aria-label="Browse products">
                 <button
                   type="button"
                   aria-label="Previous product"
@@ -538,12 +547,30 @@ export function ViewProducts() {
                 <button
                   type="button"
                   aria-label="Next product"
-                  disabled={selectedItemIndex < 0 || selectedItemIndex >= filteredItems.length - 1}
+                  disabled={selectedItemIndex < 0 || selectedItemIndex >= detailItems.length - 1}
                   onClick={() => navigateDetails(1)}
                 >
                   Next →
                 </button>
               </nav>
+              {recommendations.length > 0 && (
+                <section className="view-product-detail__related" aria-labelledby="related-products-title">
+                  <h3 id="related-products-title">More {selectedItem.category}</h3>
+                  <ul>
+                    {recommendations.map((item) => (
+                      <li key={item.slug}>
+                        <button type="button" onClick={() => showProductDetails(item)}>
+                          <span className={item.imageFit === 'contain' ? 'is-cutout' : undefined}>
+                            <Image src={item.image} alt="" fill sizes="46px"
+                              unoptimized={item.image.startsWith('data:') || item.image.startsWith('https://')} />
+                          </span>
+                          {item.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           </div>
         </dialog>

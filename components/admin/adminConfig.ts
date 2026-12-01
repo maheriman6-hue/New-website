@@ -67,7 +67,11 @@ export const adminSections = {
     statusField: 'visible',
     hint: 'Visible products appear on the View Products page. Categories and types power its filters; product details use the fields below.',
     fields: [
-      { key: 'image', type: 'image', label: 'Main product image', required: true },
+      {
+        key: 'image', type: 'image', label: 'Main product image', required: true,
+        aspect: 4 / 3, outputWidth: 1200, outputHeight: 900,
+        helperText: 'Preview matches the 4:3 image frame on View Products.',
+      },
       imageFitField,
       { key: 'name', type: 'text', label: 'Product name', required: true },
       { key: 'slug', type: 'text', label: 'Slug', required: true, helperText: 'Used in the web address, e.g. streetwear' },

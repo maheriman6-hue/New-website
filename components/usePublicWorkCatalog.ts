@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   collection,
-  doc,
+  documentId,
   onSnapshot,
   query,
   where,
@@ -11,7 +11,7 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { PRODUCT_SAMPLE_IMPORT, workItems, type WorkItem, type WorkSpec } from '@/data/work';
+import { getProductSampleImportVersion, PRODUCT_SAMPLE_IMPORTS, workItems, type WorkItem, type WorkSpec } from '@/data/work';
 import { workArticles } from '@/data/work-articles';
 
 export type PublicCategory = {
@@ -57,7 +57,7 @@ type CatalogData = {
   categories: PublicCategory[];
   subcategories: PublicSubcategory[];
   products: PublicProduct[];
-  samplesImported?: boolean;
+  sampleImportVersion?: number;
 };
 
 type CatalogStatus = 'loading' | 'ready' | 'error';
@@ -282,8 +282,8 @@ export function usePublicWorkCatalog() {
         fail,
       ),
       onSnapshot(
-        doc(db, 'siteContent', PRODUCT_SAMPLE_IMPORT),
-        (snapshot) => receive('samplesImported', snapshot.exists()),
+        query(collection(db, 'siteContent'), where(documentId(), 'in', [...PRODUCT_SAMPLE_IMPORTS])),
+        (snapshot) => receive('sampleImportVersion', getProductSampleImportVersion(snapshot.docs.map(({ id }) => id))),
         fail,
       ),
     );
@@ -294,8 +294,8 @@ export function usePublicWorkCatalog() {
     };
   }, []);
 
-  const samplesImported = catalog.samplesImported === true;
-  const hasManagedProducts = samplesImported || (status === 'ready' && catalog.products.length > 0);
+  const sampleImportVersion = catalog.sampleImportVersion ?? 0;
+  const hasManagedProducts = sampleImportVersion > 0 || (status === 'ready' && catalog.products.length > 0);
   const items = useMemo(
     () => hasManagedProducts
       ? createWorkItemsFromCatalog(catalog)
@@ -306,7 +306,7 @@ export function usePublicWorkCatalog() {
   return {
     status,
     hasManagedProducts,
-    samplesImported,
+    sampleImportVersion,
     categories: catalog.categories,
     subcategories: catalog.subcategories,
     items,

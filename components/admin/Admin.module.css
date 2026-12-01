@@ -825,6 +825,15 @@
   object-fit: contain;
 }
 
+.productImagePreview {
+  display: grid;
+  max-width: 320px;
+  place-items: center;
+  margin-bottom: 0.5rem;
+  color: #e8e7e3;
+  font-size: 0.82rem;
+}
+
 .imageActions {
   display: flex;
   gap: 8px;
@@ -926,6 +935,7 @@
 }
 
 .cropperFooter {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1100,4 +1110,62 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+.productFilters {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.productTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.productTag {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--ln);
+  border-radius: 999px;
+  background: var(--card);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.productTag:hover,
+.productTag:focus-visible {
+  border-color: var(--rd);
+}
+
+.productTag[aria-pressed="true"] {
+  border-color: var(--rd);
+  background: var(--rd);
+  color: #fff;
+}
+
+.productGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 355px), 1fr));
+  gap: 10px;
+}
+
+.productGrid > .empty {
+  grid-column: 1 / -1;
+}
+
+.productGrid .item {
+  min-width: 0;
+  gap: 0.6rem;
+}
+
+.sampleItem {
+  cursor: default;
+}
+
+.sampleItem img {
+  object-fit: contain;
 }

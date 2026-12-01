@@ -1,6 +1,17 @@
 import type { WorkArticleRoute } from './work-articles';
 
-export const PRODUCT_SAMPLE_IMPORT = 'product-sample-import-v1';
+export const PRODUCT_SAMPLE_IMPORTS = [
+  'product-sample-import-v1',
+  'product-sample-import-v2',
+  'product-sample-import-v3',
+  'product-sample-import-v4',
+] as const;
+
+export function getProductSampleImportVersion(markerIds: string[]) {
+  return PRODUCT_SAMPLE_IMPORTS.reduce((version, id, index) => (
+    markerIds.includes(id) ? index + 1 : version
+  ), 0);
+}
 
 export type WorkCategory = string;
 

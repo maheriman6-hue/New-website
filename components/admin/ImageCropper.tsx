@@ -12,6 +12,7 @@ type ImageCropperProps = {
   outputHeight: number;
   onCancel: () => void;
   onDone: (image: Blob) => Promise<void>;
+  onKeepOriginal?: () => Promise<void>;
   onError: (error: unknown) => void;
 };
 
@@ -59,6 +60,7 @@ export function ImageCropper({
   outputHeight,
   onCancel,
   onDone,
+  onKeepOriginal,
   onError,
 }: ImageCropperProps) {
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
@@ -89,8 +91,23 @@ export function ImageCropper({
     }
   }
 
+  async function keepOriginal() {
+    if (!onKeepOriginal || applying) return;
+    setApplying(true);
+    try {
+      await onKeepOriginal();
+      onCancel();
+    } catch (error) {
+      onError(error);
+    } finally {
+      setApplying(false);
+    }
+  }
+
   const lowResolution = sourceSize !== null && (
-    aspectRatio < 1
+    onKeepOriginal
+      ? sourceSize.width < outputWidth || sourceSize.height < outputHeight
+      : aspectRatio < 1
       ? sourceSize.width < 720 || sourceSize.height < 1280
       : sourceSize.width < 1280 || sourceSize.height < 720
   );
@@ -164,6 +181,11 @@ export function ImageCropper({
           >
             Cancel
           </button>
+          {onKeepOriginal && (
+            <button className={styles.button} type="button" disabled={applying} onClick={() => void keepOriginal()}>
+              Use full image
+            </button>
+          )}
           <button
             className={`${styles.button} ${styles.redButton}`}
             type="button"

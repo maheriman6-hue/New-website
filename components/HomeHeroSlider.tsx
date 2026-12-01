@@ -12,6 +12,10 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import { db } from '@/lib/firebase';
+import {
+  approvedHeroArtwork, approvedHeroDisplay, approvedHeroImageFields,
+  hasApprovedHeroArtwork, isPreviousHeroArtwork, needsApprovedHeroImageUpdate,
+} from '@/data/home-hero-artwork';
 
 type HeroLinkType = 'None' | 'Category' | 'Subcategory' | 'Product' | 'Custom URL';
 
@@ -32,6 +36,9 @@ export interface HeroSlide {
   endAt?: number;
   imagePosition?: string;
   imageZoom?: number;
+  desktopImageZoom?: number;
+  mobileImageZoom?: number;
+  imageZoomOrigin?: string;
   mobileImageFit?: 'contain' | 'cover';
   desktopImageFit?: 'contain' | 'cover';
   strongBottomShade?: boolean;
@@ -72,61 +79,12 @@ const BRAND_INTRO_SLIDE: HeroSlide = {
   isBrandIntro: true,
 };
 
-const DEFAULT_HERO_SLIDES: HeroSlide[] = [
-  {
-    id: 'legacy-built-to-move',
-    image: '/media/hero/sportswear-mobile-zateef.webp',
-    imageDesktop: '/media/hero/sportswear-desktop-zateef.webp',
-    alt: 'A man and a woman wearing black ZATEEF performance sportswear',
-    title: 'Built to Move',
-    subtitle: 'SPORTSWEAR · PERFORMANCE FABRICS — 2026',
-    linkType: 'None',
-    order: 1,
-    visible: true,
-    useMobileImage: true,
-    useDesktopImage: true,
-  },
-  {
-    id: 'legacy-street-ready',
-    image: '/media/hero/streetwear-mobile-zateef.webp',
-    imageDesktop: '/media/hero/streetwear-desktop-zateef.webp',
-    alt: 'Man in a black ZATEEF hoodie and cargo pants against a concrete wall',
-    title: 'Street Ready',
-    subtitle: 'STREETWEAR · HOODIES & CARGOS — 2026',
-    linkType: 'None',
-    order: 2,
-    visible: true,
-    useMobileImage: true,
-    useDesktopImage: true,
-  },
-  {
-    id: 'legacy-stitch-by-stitch',
-    image: '/media/mobile/stitching-m.jpg',
-    imageDesktop: '/media/stiching.webp',
-    alt: 'Close-up of hands stitching black sportswear fabric on an industrial sewing machine',
-    title: 'Stitch by Stitch',
-    subtitle: 'IN-HOUSE PRODUCTION · SAMPLE TO BULK',
-    linkType: 'None',
-    order: 3,
-    visible: true,
-    useMobileImage: true,
-    useDesktopImage: true,
-  },
-  {
-    id: 'legacy-ready-to-ship',
-    image: '/media/hero/packing-mobile-zateef.webp',
-    imageDesktop: '/media/hero/packing-desktop-zateef.webp',
-    alt: 'An open black shipping box with folded apparel on a wood packing bench',
-    title: 'Ready to Ship',
-    subtitle: 'PACKING · GLOBAL DELIVERY — 2026',
-    linkType: 'None',
-    order: 4,
-    visible: true,
-    imagePosition: '50% 50%',
-    useMobileImage: true,
-    useDesktopImage: true,
-  },
-];
+const DESKTOP_HERO_MEDIA = '(min-width: 768px) and (min-aspect-ratio: 1/1)';
+
+const DEFAULT_HERO_SLIDES: HeroSlide[] = approvedHeroArtwork.map((slide) => ({
+  ...slide,
+  ...approvedHeroDisplay,
+}));
 
 function readText(data: DocumentData, key: string): string | undefined {
   const value = data[key];
@@ -136,6 +94,10 @@ function readText(data: DocumentData, key: string): string | undefined {
 function readTimestamp(data: DocumentData, key: string): number | undefined {
   const value = data[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function readImageZoom(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(1, Math.min(value, 2)) : undefined;
 }
 
 function parseHeroSlide(id: string, value: DocumentData): HeroSlide | null {
@@ -177,9 +139,10 @@ function parseHeroSlide(id: string, value: DocumentData): HeroSlide | null {
     startAt: readTimestamp(value, 'startAt'),
     endAt: readTimestamp(value, 'endAt'),
     imagePosition: readText(value, 'imagePosition'),
-    imageZoom: typeof value.imageZoom === 'number' && Number.isFinite(value.imageZoom)
-      ? Math.max(1, Math.min(value.imageZoom, 2))
-      : undefined,
+    imageZoom: readImageZoom(value.imageZoom),
+    desktopImageZoom: readImageZoom(value.desktopImageZoom),
+    mobileImageZoom: readImageZoom(value.mobileImageZoom),
+    imageZoomOrigin: readText(value, 'imageZoomOrigin'),
     mobileImageFit: value.mobileImageFit === 'contain' ? 'contain' : 'cover',
     desktopImageFit: value.desktopImageFit === 'contain' ? 'contain' : 'cover',
     strongBottomShade: typeof value.strongBottomShade === 'boolean'
@@ -271,12 +234,21 @@ function SlideImage({ slide, priority }: { slide: HeroSlide; priority: boolean }
 
   const mobileImage = slide.useMobileImage === false ? undefined : slide.image;
   const desktopImage = slide.useDesktopImage === false ? undefined : slide.imageDesktop;
+  const backdrop = (image?: string) => image ? `url(${JSON.stringify(image)})` : undefined;
 
   return (
-    <div className="home-hero__picture">
+    <div
+      className="home-hero__picture"
+      data-full-frame-mobile={slide.mobileImageFit === 'contain' || undefined}
+      data-full-frame-desktop={slide.desktopImageFit === 'contain' || undefined}
+      style={{
+        '--hero-backdrop-mobile': slide.mobileImageFit === 'contain' ? backdrop(mobileImage ?? desktopImage) : undefined,
+        '--hero-backdrop-desktop': slide.desktopImageFit === 'contain' ? backdrop(desktopImage ?? mobileImage) : undefined,
+      } as CSSProperties}
+    >
       <picture className="home-hero__foreground">
         {desktopImage && (
-          <source media="(min-width: 768px)" srcSet={desktopImage} />
+          <source media={DESKTOP_HERO_MEDIA} srcSet={desktopImage} />
         )}
         {/* Native img keeps data URLs usable without the Next image optimizer. */}
         <img
@@ -288,7 +260,10 @@ function SlideImage({ slide, priority }: { slide: HeroSlide; priority: boolean }
           decoding="async"
           style={{
             '--hero-image-position': slide.imagePosition ?? 'center',
-            '--hero-image-zoom': slide.imageZoom ?? 1,
+            '--hero-image-zoom-mobile': slide.mobileImageFit === 'contain' ? 1 : slide.mobileImageZoom ?? slide.imageZoom ?? 1,
+            '--hero-image-zoom-desktop': slide.desktopImageFit === 'contain' ? 1 : slide.desktopImageZoom ?? slide.imageZoom ?? 1,
+            '--hero-image-origin-mobile': slide.mobileImageZoom === undefined ? 'center top' : 'center',
+            '--hero-image-origin-desktop': slide.imageZoomOrigin ?? 'center top',
             '--hero-image-fit-mobile': slide.mobileImageFit ?? 'cover',
             '--hero-image-fit-desktop': slide.desktopImageFit ?? 'cover',
           } as CSSProperties}
@@ -319,8 +294,19 @@ export function HomeHeroSlider() {
   useEffect(() => {
     const unsubscribers = [
       onSnapshot(collection(db, 'heroSlides'), (snapshot) => {
-        setAllSlides(snapshot.docs.flatMap((document) => {
-          const slide = parseHeroSlide(document.id, document.data());
+        const records = snapshot.docs.map((document) => ({ id: document.id, fields: document.data() }));
+        const installed = hasApprovedHeroArtwork(records.map(({ id, fields }) => ({ id, artworkRevision: fields.artworkRevision })));
+        const hasPreviousArtwork = records.some(({ id, fields }) =>
+          isPreviousHeroArtwork(fields.artworkRevision) && approvedHeroArtwork.some((artwork) => artwork.id === id));
+        if (!installed && !hasPreviousArtwork) {
+          setAllSlides(DEFAULT_HERO_SLIDES);
+          return;
+        }
+        setAllSlides(records.flatMap(({ id, fields }) => {
+          const replacement = isPreviousHeroArtwork(fields.artworkRevision)
+            && needsApprovedHeroImageUpdate(id, fields.artworkRevision)
+            && approvedHeroArtwork.find((artwork) => artwork.id === id);
+          const slide = parseHeroSlide(id, replacement ? { ...fields, ...approvedHeroImageFields(replacement) } : fields);
           return slide ? [slide] : [];
         }));
       }, (error) => {
@@ -440,7 +426,7 @@ export function HomeHeroSlider() {
     const mobileImage = nextSlide.useMobileImage === false
       ? undefined
       : nextSlide.image;
-    const source = window.matchMedia('(min-width: 768px)').matches
+    const source = window.matchMedia(DESKTOP_HERO_MEDIA).matches
       ? desktopImage ?? mobileImage
       : mobileImage ?? desktopImage;
     if (!source) return;

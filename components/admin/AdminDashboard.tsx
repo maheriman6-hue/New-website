@@ -14,9 +14,11 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   query,
   runTransaction,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -26,8 +28,12 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { auth, db, storage } from '@/lib/firebase';
-import { PRODUCT_SAMPLE_IMPORT, WORK_SUBCATEGORIES, workItems } from '@/data/work';
-import { productSamples } from '@/data/product-samples';
+import { getProductSampleImportVersion, PRODUCT_SAMPLE_IMPORTS, WORK_SUBCATEGORIES, workItems, type WorkItem } from '@/data/work';
+import { getPendingProductSamples } from '@/data/product-samples';
+import {
+  approvedHeroArtwork, approvedHeroDisplay, approvedHeroImageFields, hasApprovedHeroArtwork,
+  HERO_ARTWORK_REVISION, isApprovedHeroArtworkId, needsApprovedHeroImageUpdate,
+} from '@/data/home-hero-artwork';
 import { workArticles } from '@/data/work-articles';
 import { adminSections } from './adminConfig';
 import { getAdminSessionExpiresAt } from './adminSession';
@@ -379,7 +385,7 @@ async function uploadImage(
   if (!user) throw new Error('Sign in again before uploading an image.');
 
   const body = new FormData();
-  body.append('file', image, file instanceof File ? file.name : 'hero-crop.webp');
+  body.append('file', image, file instanceof File ? file.name : `${folder}-crop.webp`);
   body.append('folder', folder);
   const response = await fetch('/api/admin/images', {
     method: 'POST',
@@ -534,7 +540,9 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
-  const [samplesImported, setSamplesImported] = useState(false);
+  const [sampleImportVersion, setSampleImportVersion] = useState(0);
+  const [productCategory, setProductCategory] = useState('');
+  const [productType, setProductType] = useState('');
   const [activeSection, setActiveSection] = useState<SectionKey>('categories');
   const [searchValues, setSearchValues] = useState<Record<ContentSectionKey, string>>({
     categories: '',
@@ -552,6 +560,7 @@ export default function AdminDashboard() {
   const [cropRequest, setCropRequest] = useState<CropRequest | null>(null);
   const [heroIntervalInput, setHeroIntervalInput] = useState('3');
   const [savingHeroInterval, setSavingHeroInterval] = useState(false);
+  const [replacingHeroArtwork, setReplacingHeroArtwork] = useState(false);
   const [generatingSlugs, setGeneratingSlugs] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   const toastTimer = useRef<number | null>(null);
@@ -637,7 +646,7 @@ export default function AdminDashboard() {
             heroSlides,
             media,
             subscribers,
-            sampleImport,
+            importMarkers,
           ] = await Promise.all([
             loadCollection<CategoryDocument>('categories'),
             loadCollection<SubcategoryDocument>('subcategories'),
@@ -645,12 +654,12 @@ export default function AdminDashboard() {
             loadCollection<HeroSlideDocument>('heroSlides'),
             loadCollection<MediaDocument>('media'),
             loadCollection<SubscriberDocument>('subscribers'),
-            getDoc(doc(db, 'siteContent', PRODUCT_SAMPLE_IMPORT)),
+            Promise.all(PRODUCT_SAMPLE_IMPORTS.map((id) => getDoc(doc(db, 'siteContent', id)))),
           ]);
           if (!active || currentAuthChangeId !== authChangeId) return;
           const loadedData = { categories, subcategories, products, heroSlides, media, subscribers };
           setData(loadedData);
-          setSamplesImported(sampleImport.exists());
+          setSampleImportVersion(getProductSampleImportVersion(importMarkers.filter((snapshot) => snapshot.exists()).map(({ id }) => id)));
           setLoadState('ready');
           void getDoc(doc(db, 'settings', 'site')).then((settingsSnapshot) => {
             if (!active || currentAuthChangeId !== authChangeId) return;
@@ -721,6 +730,9 @@ export default function AdminDashboard() {
     slugManuallyEditedRef.current = false;
     setEditId(record?.id ?? null);
     const nextDraft = editableDraft(config.fields, record);
+    if (record && activeSection === 'products' && record.imageFit !== 'contain') {
+      nextDraft.imageFit = 'cover';
+    }
     if (!record && activeSection === 'heroSlides') {
       nextDraft.order = data.heroSlides.reduce((largest, slide) => (
         typeof slide.order === 'number' ? Math.max(largest, slide.order) : largest
@@ -754,16 +766,17 @@ export default function AdminDashboard() {
     }
   }
 
-  async function handleCroppedImage(image: Blob) {
+  async function handleCroppedImage(image: Blob, preserveDimensions = true) {
     if (!cropRequest) return;
     setUploadingField(cropRequest.key);
     try {
       try {
-        const uploadedImage = await uploadImage(image, true, 'hero');
+        const uploadedImage = await uploadImage(image, preserveDimensions, cropRequest.section === 'heroSlides' ? 'hero' : 'catalog');
         pendingImageFileIds.current.add(uploadedImage.fileId);
         setDraftValue(cropRequest.section, cropRequest.key, uploadedImage.url);
         setDraftValue(cropRequest.section, `${cropRequest.key}FileId`, uploadedImage.fileId);
       } catch (uploadError) {
+        if (cropRequest.section !== 'heroSlides') throw uploadError;
         console.error('ImageKit upload failed; preparing the compressed hero image fallback.', uploadError);
         const otherImageKey = cropRequest.key === 'image' ? 'imageDesktop' : 'image';
         const otherImage = draft[otherImageKey];
@@ -1114,24 +1127,88 @@ export default function AdminDashboard() {
     }
   }
 
-  async function importExistingWork() {
-    const count = productSamples.length;
-    if (!window.confirm(`Import the ${count} website apparel samples into Products? Matching products will be skipped. An empty product catalog will also receive the original website examples.`)) return;
+  async function replaceHeroArtwork() {
+    const isUpdate = data.heroSlides.some(({ id }) => isApprovedHeroArtworkId(id));
+    const confirmation = isUpdate
+      ? 'Apply the latest approved slideshow images?'
+      : 'Install the five approved slides and remove other visible Hero slides? The built-in red opening is separate.';
+    if (!window.confirm(confirmation)) return;
+
+    setReplacingHeroArtwork(true);
+    try {
+      const collectionRef = collection(db, 'heroSlides');
+      const snapshot = await getDocsFromServer(collectionRef);
+      const currentSlides = snapshot.docs.map((item) => readRecord<HeroSlideDocument>(item.id, item.data()));
+      if (hasApprovedHeroArtwork(currentSlides)) {
+        setData((current) => ({
+          ...current,
+          heroSlides: currentSlides,
+        }));
+        showToast('The approved slideshow is already installed.');
+        return;
+      }
+
+      const now = currentTimestamp();
+      const batch = writeBatch(db);
+      const upgrading = currentSlides.some(({ id }) => isApprovedHeroArtworkId(id));
+      const retainedSlides = currentSlides.flatMap((record) => {
+        if (isApprovedHeroArtworkId(record.id)) return [];
+        if (upgrading || record.visible === false) return [record];
+        batch.delete(doc(collectionRef, record.id));
+        return [];
+      });
+      const newSlides = approvedHeroArtwork.map(({ id, ...slide }) => {
+        const previous = currentSlides.find((record) => record.id === id);
+        if (previous && !needsApprovedHeroImageUpdate(id, previous.artworkRevision)) return previous;
+        const { id: previousId, ...previousFields } = previous ?? {};
+        const fields = {
+          ...slide, ...approvedHeroDisplay, ...previousFields,
+          ...approvedHeroImageFields(slide),
+          imageFileId: '', imageDesktopFileId: '',
+          artworkRevision: HERO_ARTWORK_REVISION,
+          createdAt: previous?.createdAt ?? now, updatedAt: now,
+        };
+        batch.set(doc(collectionRef, previousId ?? id), fields);
+        return { id, ...fields };
+      });
+
+      await batch.commit();
+      setData((current) => ({ ...current, heroSlides: [...newSlides, ...retainedSlides] }));
+      showToast('Approved slideshow images updated.');
+    } catch (error) {
+      showToast(friendlyError(error, 'Could not replace the slideshow. Check your admin session and Firestore permissions.'), true);
+    } finally {
+      setReplacingHeroArtwork(false);
+    }
+  }
+
+  const pendingSamples = getPendingProductSamples(sampleImportVersion);
+
+  async function importExistingWork(sampleToEdit?: WorkItem) {
+    const confirmation = sampleToEdit
+      ? `Import the remaining website samples and open ${sampleToEdit.title} in the product editor? Existing products will be kept.`
+      : 'Import the website samples into Products? Matching records will be kept.';
+    if (!window.confirm(confirmation)) return;
 
     setSaving(true);
     try {
-      const marker = doc(db, 'siteContent', PRODUCT_SAMPLE_IMPORT);
-      const [categories, subcategories, products] = await Promise.all([
+      const markerRefs = PRODUCT_SAMPLE_IMPORTS.map((id) => doc(db, 'siteContent', id));
+      const marker = markerRefs[markerRefs.length - 1];
+      const earlierMarkers = markerRefs.slice(0, -1);
+      const [categories, subcategories, products, previousImports] = await Promise.all([
         loadCollection<CategoryDocument>('categories'),
         loadCollection<SubcategoryDocument>('subcategories'),
         loadCollection<ProductDocument>('products'),
+        Promise.all(earlierMarkers.map((reference) => getDoc(reference))),
       ]);
-      const now = Date.now();
+      const now = Timestamp.now().toMillis();
       const timestamp = { createdAt: now, updatedAt: now, visible: true };
       const newCategories: CategoryDocument[] = [];
       const newSubcategories: SubcategoryDocument[] = [];
       const newProducts: ProductDocument[] = [];
-      const examples = products.length > 0 ? productSamples : [...productSamples, ...workItems];
+      const previousVersion = getProductSampleImportVersion(previousImports.filter((snapshot) => snapshot.exists()).map(({ id }) => id));
+      const samples = getPendingProductSamples(previousVersion);
+      const examples = previousVersion === 0 && products.length === 0 ? [...samples, ...workItems] : samples;
       const usedProductSlugs = new Set(products.flatMap((product) => [
         product.slug,
         createSlug(product.name ?? ''),
@@ -1198,6 +1275,10 @@ export default function AdminDashboard() {
 
       const imported = await runTransaction(db, async (transaction) => {
         if ((await transaction.get(marker)).exists()) return false;
+        const earlierImports = await Promise.all(earlierMarkers.map((reference) => transaction.get(reference)));
+        if (earlierImports.some((snapshot, index) => snapshot.exists() !== previousImports[index].exists())) {
+          throw new Error('The catalog import changed during this import. Try again.');
+        }
         for (const [name, records] of [
           ['categories', newCategories],
           ['subcategories', newSubcategories],
@@ -1209,15 +1290,27 @@ export default function AdminDashboard() {
         return true;
       });
 
+      const editImportedProduct = (records: ProductDocument[]) => {
+        if (!sampleToEdit) return;
+        const record = records.find((product) => product.slug === sampleToEdit.slug
+          || createSlug(product.name ?? '') === createSlug(sampleToEdit.title));
+        if (record) {
+          setActiveSection('products');
+          openDrawer(record);
+        }
+        else showToast('This sample is no longer in the catalog.', true);
+      };
+
       if (imported) {
-        setSamplesImported(true);
+        setSampleImportVersion(PRODUCT_SAMPLE_IMPORTS.length);
         setData((current) => ({
           ...current,
           categories: [...categories, ...newCategories],
           subcategories: [...subcategories, ...newSubcategories],
           products: [...products, ...newProducts],
         }));
-        showToast(`${newProducts.length} products added. Open a product to edit it.`);
+        showToast(`${newProducts.length} products added.`);
+        editImportedProduct([...products, ...newProducts]);
       } else {
         const [updatedCategories, updatedSubcategories, updatedProducts] = await Promise.all([
           loadCollection<CategoryDocument>('categories'),
@@ -1230,8 +1323,9 @@ export default function AdminDashboard() {
           subcategories: updatedSubcategories,
           products: updatedProducts,
         }));
-        setSamplesImported(true);
+        setSampleImportVersion(PRODUCT_SAMPLE_IMPORTS.length);
         showToast('The website samples have already been imported.');
+        editImportedProduct(updatedProducts);
       }
     } catch (error) {
       showToast(friendlyError(error, 'Could not import the website samples. Check your Firestore connection and permissions.'), true);
@@ -1392,6 +1486,7 @@ export default function AdminDashboard() {
     const id = `admin-field-${field.key}`;
     if (field.type === 'image') {
       const image = getImageUrl(value);
+      const productImage = section === 'products' && field.key === 'image';
       const cropEnabled = field.aspect !== undefined
         && field.outputWidth !== undefined
         && field.outputHeight !== undefined;
@@ -1400,7 +1495,20 @@ export default function AdminDashboard() {
           <label className={styles.formLabel}>
             {field.label}{field.required ? ' *' : ''}
           </label>
-          <div
+          {productImage ? (
+            <div className={`view-products__image-wrap ${styles.productImagePreview}`}>
+              {image ? (
+                <Image
+                  src={image}
+                  alt=""
+                  fill
+                  unoptimized
+                  className={`view-products__image${draft.imageFit === 'contain' ? ' view-products__image--contain' : ''}`}
+                  style={{ objectPosition: String(draft.imagePosition || 'center') }}
+                />
+              ) : <span>No image yet</span>}
+            </div>
+          ) : <div
             className={`${styles.imageBox} ${cropEnabled ? styles.cropPreview : ''}`}
             style={cropEnabled
               ? { aspectRatio: `${field.outputWidth} / ${field.outputHeight}` }
@@ -1424,7 +1532,8 @@ export default function AdminDashboard() {
             ) : (
               'No image yet'
             )}
-          </div>
+          </div>}
+          {field.helperText && <p className={styles.helperText}>{field.helperText}</p>}
           <div className={styles.imageActions}>
             <label className={`${styles.button} ${styles.uploadLabel}`}>
               <Icon name="upload" size={16} />
@@ -1634,8 +1743,38 @@ export default function AdminDashboard() {
   const searchQuery = searchValues[contentSection].toLowerCase();
   const titleField = currentSectionConfig.titleField;
 
+  const managedSlugs = new Set(data.products.flatMap((product) => [
+    product.slug,
+    createSlug(product.name ?? ''),
+  ]));
+  const unimportedProducts = contentSection === 'products'
+    ? pendingSamples.filter((sample) => !managedSlugs.has(sample.slug) && !managedSlugs.has(createSlug(sample.title)))
+    : [];
+  function productLocation(record: AdminRecord) {
+    const category = data.categories.find(({ id }) => id === record.categoryId);
+    const type = data.subcategories.find(({ id, categoryId }) => id === record.subcategoryId && categoryId === category?.id);
+    return { category: recordName(category) || 'Uncategorized', type: recordName(type) };
+  }
+  const sampleRows = unimportedProducts.map((sample) => {
+    const category = data.categories.find((entry) =>
+      entry.slug === createSlug(sample.category) || createSlug(recordName(entry)) === createSlug(sample.category));
+    const type = category && data.subcategories.find((entry) => entry.categoryId === category.id && (
+      entry.slug === sample.subcategory || createSlug(recordName(entry)) === createSlug(sample.subcategoryLabel ?? '')
+    ));
+    return { sample, category: recordName(category) || sample.category, type: recordName(type || undefined) || sample.subcategoryLabel || '' };
+  });
+  const locations = contentSection === 'products' ? [...data.products.map(productLocation), ...sampleRows] : [];
+  const categories = Array.from(new Set(locations.map(({ category }) => category))).sort();
+  const activeCategory = categories.includes(productCategory) ? productCategory : '';
+  const types = Array.from(new Set(locations.filter(({ category }) => category === activeCategory).map(({ type }) => type)))
+    .filter(Boolean).sort();
+  const activeType = types.includes(productType) ? productType : '';
+  const matchesLocation = ({ category, type }: { category: string; type: string }) =>
+    (!activeCategory || category === activeCategory) && (!activeType || type === activeType);
+  const visibleSamples = sampleRows.filter((row) => matchesLocation(row) && row.sample.title.toLowerCase().includes(searchQuery));
   const visibleRows = currentRows
     .filter((record) => String(record[titleField] ?? '').toLowerCase().includes(searchQuery))
+    .filter((record) => contentSection !== 'products' || matchesLocation(productLocation(record)))
     .sort((left, right) => {
       const leftOrder = typeof left.order === 'number' ? left.order : Number.MAX_SAFE_INTEGER;
       const rightOrder = typeof right.order === 'number' ? right.order : Number.MAX_SAFE_INTEGER;
@@ -1690,24 +1829,12 @@ export default function AdminDashboard() {
 
   function renderRows() {
     if (visibleRows.length === 0) {
-      const searching = searchQuery.length > 0;
-      if (contentSection === 'products' && !searching && !samplesImported) {
-        return (
-          <div className={styles.empty}>
-            <strong>Website apparel samples</strong>
-            <p>Import these View Products samples to edit them in the catalog.</p>
-            <ul>
-              {productSamples.map((item) => (
-                <li key={item.slug}>{item.title} — {item.category}</li>
-              ))}
-            </ul>
-          </div>
-        );
-      }
+      if (visibleSamples.length > 0) return null;
+      const searching = Boolean(searchQuery || activeCategory);
       return (
         <div className={styles.empty}>
           <strong>{searching ? 'Nothing matches your search' : `No ${currentSectionConfig.label.toLowerCase()} yet`}</strong>
-          {searching ? 'Try a different word.' : `Select Add ${currentSectionConfig.singular} to create the first one.`}
+          {searching ? 'Try another search or filter.' : `Select Add ${currentSectionConfig.singular} to create the first one.`}
         </div>
       );
     }
@@ -1867,6 +1994,16 @@ export default function AdminDashboard() {
           <div className={styles.buttonGroup}>
             {contentSection === 'heroSlides' && (
               <>
+                {!hasApprovedHeroArtwork(data.heroSlides) && (
+                  <button
+                    className={`${styles.button} ${styles.redButton}`}
+                    type="button"
+                    disabled={replacingHeroArtwork}
+                    onClick={() => void replaceHeroArtwork()}
+                  >
+                    {replacingHeroArtwork ? 'Applying…' : 'Apply approved slideshow'}
+                  </button>
+                )}
                 <label className={styles.heroInterval}>
                   Slide duration (seconds)
                   <input
@@ -1904,7 +2041,7 @@ export default function AdminDashboard() {
               </button>
             )}
             {contentSection === 'products'
-              && !samplesImported && (
+              && pendingSamples.length > 0 && (
                 <button
                   className={styles.button}
                   type="button"
@@ -1937,7 +2074,53 @@ export default function AdminDashboard() {
             }))}
           />
         </div>
-        <div className={styles.list}>{renderRows()}</div>
+        {contentSection === 'products' && categories.length > 0 && (
+          <div className={styles.productFilters}>
+            <div className={styles.productTags} role="group" aria-label="Product category">
+              {['', ...categories].map((category) => (
+                <button key={category} type="button" className={styles.productTag}
+                  aria-pressed={category === activeCategory}
+                  onClick={() => {
+                    setProductCategory(category);
+                    setProductType('');
+                  }}>
+                  {category || 'All products'}
+                </button>
+              ))}
+            </div>
+            {types.length > 0 && (
+              <div className={styles.productTags} role="group" aria-label="Product subcategory">
+                {['', ...types].map((type) => (
+                  <button key={type} type="button" className={styles.productTag}
+                    aria-pressed={type === activeType} onClick={() => setProductType(type)}>
+                    {type || `All ${activeCategory}`}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <div className={contentSection === 'products' ? styles.productGrid : styles.list}>
+          {renderRows()}
+          {visibleSamples.map(({ sample, category, type }) => (
+            <div className={styles.item} key={`sample:${sample.slug}`}>
+              <div className={`${styles.itemOpen} ${styles.sampleItem}`}>
+                <div className={styles.thumbnail}>
+                  <Image src={sample.image} alt="" width={56} height={56} unoptimized />
+                </div>
+                <div className={styles.itemInfo}>
+                  <strong className={styles.itemTitle}>{sample.title}</strong>
+                  <span className={styles.itemMeta}>{[category, type].filter(Boolean).join(' › ')}</span>
+                </div>
+              </div>
+              <button className={styles.button} type="button" disabled={saving}
+                aria-label={`Import and edit ${sample.title}`}
+                onClick={() => void importExistingWork(sample)}>
+                Import &amp; edit
+              </button>
+            </div>
+          ))}
+        </div>
       </main>
       {renderDrawer()}
       {cropRequest && (
@@ -1949,6 +2132,7 @@ export default function AdminDashboard() {
           outputHeight={cropRequest.outputHeight}
           onCancel={closeCropper}
           onDone={handleCroppedImage}
+          onKeepOriginal={cropRequest.section === 'products' ? () => handleCroppedImage(cropRequest.file, false) : undefined}
           onError={(error) => showToast(
             error instanceof Error ? error.message : 'Could not crop or upload this image.',
             true,
