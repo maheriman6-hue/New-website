@@ -11,7 +11,7 @@ const FORM_ENDPOINT = '';
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_NOTES_LENGTH = 600;
 const CATEGORY_OPTIONS = ['Streetwear', 'Sportswear', 'Workwear', 'Uniforms', 'Loungewear', 'Both', 'Other'];
-const QUANTITY_OPTIONS = ['50–100', '100–300', '300–500', '500–1,000', '1,000+'];
+const QUANTITY_OPTIONS = ['30–50', '50–100', '100–300', '300–500', '500–1,000', '1,000+'];
 const PRODUCT_OPTIONS = [
   'T-shirts',
   'Hoodies & sweatshirts',
@@ -373,12 +373,12 @@ export function QuoteRequestModal({
             onChange={handleFormChange}
           >
             <div className="quote-modal__scroll" ref={scrollRef}>
-              <p className="quote-modal__eyebrow">(06) START A PROJECT</p>
+              <p className="quote-modal__eyebrow">CUSTOM MANUFACTURING</p>
               <h2 id="quote-modal-title" className="quote-modal__title">
                 Tell us what you&apos;re making.
               </h2>
               <p className="quote-modal__lead">
-                Five minutes now saves a week of back-and-forth. We reply with a quote within one working day.
+                Share your project details and we’ll reply within one working day.
               </p>
 
               <fieldset className="quote-form__section">

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { WORK_SUBCATEGORIES, type WorkItem } from '@/data/work';
 import { getPendingProductSamples } from '@/data/product-samples';
 import { workArticleHref } from '@/data/work-articles';
@@ -230,6 +230,9 @@ export function ViewProducts() {
   const resultsRef = useRef<HTMLElement | null>(null);
   const browseDialogRef = useRef<HTMLDialogElement | null>(null);
   const detailDialogRef = useRef<HTMLDialogElement | null>(null);
+  const detailSwipeStart = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const detailSwipeDirection = useRef<-1 | 1 | null>(null);
+  const detailContentRef = useRef<HTMLDivElement | null>(null);
 
   const categoryOptions = useMemo(() => {
     const optionMap = new Map<string, FilterOption>();
@@ -339,6 +342,7 @@ export function ViewProducts() {
   };
 
   const closeDetails = () => {
+    detailSwipeStart.current = null;
     if (detailDialogRef.current?.open) detailDialogRef.current.close();
     setSelectedItem(null);
   };
@@ -348,10 +352,49 @@ export function ViewProducts() {
     detailDialogRef.current?.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const navigateDetails = (direction: -1 | 1) => {
+  const navigateDetails = (direction: -1 | 1, source: 'button' | 'swipe' = 'button') => {
+    if (selectedItemIndex < 0) return;
     const nextItem = detailItems[selectedItemIndex + direction];
-    if (nextItem) showProductDetails(nextItem);
+    if (!nextItem) return;
+    detailSwipeDirection.current = source === 'swipe' ? direction : null;
+    showProductDetails(nextItem);
   };
+
+  const startDetailSwipe = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch') return;
+    detailSwipeStart.current = null;
+    if (!event.isPrimary || !window.matchMedia('(max-width: 700px)').matches) return;
+    if (event.target instanceof Element && event.target.closest('button, a')) return;
+
+    detailSwipeStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+
+  const finishDetailSwipe = (event: PointerEvent<HTMLDivElement>) => {
+    const start = detailSwipeStart.current;
+    if (start?.pointerId !== event.pointerId) return;
+    detailSwipeStart.current = null;
+
+    const horizontal = event.clientX - start.x;
+    const vertical = event.clientY - start.y;
+    if (Math.abs(horizontal) < 50 || Math.abs(horizontal) < Math.abs(vertical) * 1.5) return;
+    navigateDetails(horizontal < 0 ? 1 : -1, 'swipe');
+  };
+
+  useLayoutEffect(() => {
+    const direction = detailSwipeDirection.current;
+    detailSwipeDirection.current = null;
+    const content = detailContentRef.current;
+    if (!direction || !content?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const animation = content.animate(
+      [
+        { transform: `translateX(${direction * 24}px)`, opacity: 0.65 },
+        { transform: 'translateX(0)', opacity: 1 },
+      ],
+      { duration: 220, easing: 'ease-out' },
+    );
+    return () => animation.cancel();
+  }, [selectedItem]);
 
   useEffect(() => {
     const dialog = detailDialogRef.current;
@@ -392,7 +435,7 @@ export function ViewProducts() {
               </div>
               <button
                 type="button"
-                className="view-products__fi+lters-button"
+                className="view-products__filters-button"
                 aria-haspopup="dialog"
                 onClick={() => browseDialogRef.current?.showModal()}
               >
@@ -464,7 +507,13 @@ export function ViewProducts() {
             if (event.target === event.currentTarget) closeDetails();
           }}
         >
-          <div className="work-detail__content">
+          <div
+            ref={detailContentRef}
+            className="work-detail__content"
+            onPointerDown={startDetailSwipe}
+            onPointerUp={finishDetailSwipe}
+            onPointerCancel={() => { detailSwipeStart.current = null; }}
+          >
             <button
               type="button"
               className="work-detail__close"

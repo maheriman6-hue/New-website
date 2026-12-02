@@ -10,7 +10,7 @@ export function RouteTransition() {
   const [isVisible, setIsVisible] = useState(true);
   const [run, setRun] = useState(0);
   const timers = useRef<number[]>([]);
-  const isTransitioning = useRef(true);
+  const isTransitioning = useRef(false);
 
   useEffect(() => {
     if (isAdminRoute) return;
@@ -56,6 +56,8 @@ export function RouteTransition() {
       }
 
       isTransitioning.current = true;
+      timers.current.forEach(window.clearTimeout);
+      timers.current = [];
       setRun((current) => current + 1);
       setIsVisible(true);
       timers.current.push(window.setTimeout(() => {

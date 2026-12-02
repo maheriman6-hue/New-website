@@ -8,7 +8,6 @@ import { QuoteRequestModal } from '@/components/QuoteRequestModal';
 import {
   CONTACT_EMAIL,
   CONTACT_MAILTO_LINK,
-  CONTACT_PHONE_LINK,
   CONTACT_WHATSAPP_LINK,
   WHATSAPP_DISPLAY_NUMBER,
 } from '@/lib/contactLinks';
@@ -577,16 +576,15 @@ export function ContactExperience() {
             </section>
             <section className="contact-page__detail" aria-labelledby="contact-studio">
               <span className="contact-page__divider" aria-hidden="true" />
-              <h2 id="contact-studio">WHAT YOU GET</h2>
-                <p>Ask for a paid custom sample before bulk.</p>
-                <p>Share your size mix and total quantity for a quote. Ask about volume pricing and lead times.</p>
-              <a href={CONTACT_PHONE_LINK}>	Tracked shipments to your door</a>
+              <h2 id="contact-studio">Planning your order</h2>
+              <p><strong>Sampling.</strong> Order one paid custom sample before bulk production.</p>
+              <p><strong>Quoting.</strong> Share your size mix and quantity for a quote. Ask about volume pricing and lead times.</p>
+              <p><strong>Delivery.</strong> Tracked shipping to your door.</p>
             </section>
-            <section className="contact-page__detail contact-page__detail--social" aria-labelledby="contact-social">
+            <section className="contact-page__detail" aria-labelledby="contact-social">
               <span className="contact-page__divider" aria-hidden="true" />
               <h2 id="contact-social">Follow our work</h2>
               <a href="https://www.instagram.com/zateef_international?mdxt=MW12c3M0NDIKNmVjMg==" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
-              <a href="#" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
             </section>
           </div>
         </div>

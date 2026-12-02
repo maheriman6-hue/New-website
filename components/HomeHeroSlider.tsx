@@ -9,7 +9,7 @@ import {
   type DocumentData,
   type QuerySnapshot,
 } from 'firebase/firestore';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import { db } from '@/lib/firebase';
 import {
@@ -80,6 +80,17 @@ const BRAND_INTRO_SLIDE: HeroSlide = {
 };
 
 const DESKTOP_HERO_MEDIA = '(min-width: 768px) and (min-aspect-ratio: 1/1)';
+const REDUCED_MOTION_MEDIA = '(prefers-reduced-motion: reduce)';
+
+function subscribeToReducedMotion(onChange: () => void) {
+  const preference = window.matchMedia(REDUCED_MOTION_MEDIA);
+  preference.addEventListener('change', onChange);
+  return () => preference.removeEventListener('change', onChange);
+}
+
+function readReducedMotion() {
+  return window.matchMedia(REDUCED_MOTION_MEDIA).matches;
+}
 
 const DEFAULT_HERO_SLIDES: HeroSlide[] = approvedHeroArtwork.map((slide) => ({
   ...slide,
@@ -285,13 +296,7 @@ export function HomeHeroSlider() {
   const [transitionSlideId, setTransitionSlideId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [focusPaused, setFocusPaused] = useState(false);
-  const [pointerPaused, setPointerPaused] = useState(false);
-  const [rotationPaused, setRotationPaused] = useState(false);
-  const isPaused = focusPaused || pointerPaused || rotationPaused;
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
-    () => typeof window !== 'undefined'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
+  const prefersReducedMotion = useSyncExternalStore(subscribeToReducedMotion, readReducedMotion, () => false);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const suppressSwipeClick = useRef(false);
   const transitionTimerRef = useRef<number | null>(null);
@@ -344,13 +349,6 @@ export function HomeHeroSlider() {
     ];
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, []);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
-    mediaQuery.addEventListener('change', updatePreference);
-    return () => mediaQuery.removeEventListener('change', updatePreference);
   }, []);
 
   useEffect(() => () => {
@@ -453,7 +451,7 @@ export function HomeHeroSlider() {
   useEffect(() => {
     if (
       slides.length < 2
-      || isPaused
+      || focusPaused
       || prefersReducedMotion
       || transitionSlideId !== null
     ) return;
@@ -464,7 +462,7 @@ export function HomeHeroSlider() {
   }, [
     activeSlideIndex,
     intervalSeconds,
-    isPaused,
+    focusPaused,
     prefersReducedMotion,
     slides.length,
     transitionSlideId,
@@ -512,8 +510,6 @@ export function HomeHeroSlider() {
       }}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
-      onPointerEnter={(event) => { if (event.pointerType === 'mouse') setPointerPaused(true); }}
-      onPointerLeave={() => setPointerPaused(false)}
       onPointerCancel={() => { pointerStartRef.current = null; }}
       onClickCapture={(event) => {
         if (!suppressSwipeClick.current || event.detail === 0) return;
@@ -632,12 +628,6 @@ export function HomeHeroSlider() {
         </div>
 
         <div className="home-hero__progress" role="group" aria-label="Choose featured slide">
-          {!prefersReducedMotion && slides.length > 1 && (
-            <button type="button" className="home-hero__pause" aria-label="Pause slideshow"
-              aria-pressed={rotationPaused} onClick={() => setRotationPaused((paused) => !paused)}>
-              <span aria-hidden="true">{rotationPaused ? '▶' : 'Ⅱ'}</span>
-            </button>
-          )}
           {slides.map((slide, index) => (
             <button
               key={slide.id}
@@ -648,8 +638,8 @@ export function HomeHeroSlider() {
               onClick={() => selectSlide(index)}
             >
               <span
-                key={`${activeSlideIndex}-${isPaused}-${prefersReducedMotion}`}
-                className={index === activeSlideIndex && !isPaused && !prefersReducedMotion ? 'is-running' : ''}
+                key={`${activeSlideIndex}-${focusPaused}-${prefersReducedMotion}`}
+                className={index === activeSlideIndex && !focusPaused && !prefersReducedMotion ? 'is-running' : ''}
                 style={progressStyle}
               />
             </button>

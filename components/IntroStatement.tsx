@@ -210,8 +210,8 @@ export function IntroStatement() {
                     alt={artwork.alt}
                     fill
                     sizes={chip.wide
-                      ? '(max-width: 700px) 85px, (max-width: 1900px) 9.5vw, 183px'
-                      : '(max-width: 700px) 65px, (max-width: 1900px) 7vw, 134px'}
+                      ? '(max-width: 700px) clamp(53px, 16.8vw, 117px), (max-width: 1900px) 9.5vw, 183px'
+                      : '(max-width: 700px) clamp(40px, 12.48vw, 87px), (max-width: 1900px) 7vw, 134px'}
                     style={{ objectPosition: chip.position }}
                   />
                 </span>
@@ -244,13 +244,11 @@ export function IntroStatement() {
         </div>
         <div className="intro-statement__order-options" role="group" aria-label="Typical minimum order quantities">
           {orderMinimums.map(({ category, minimum, note }) => (
-            <details key={category} className="intro-statement__order-option">
-              <summary>
-                <span>{category}<strong>{minimum}</strong></span>
-                <span className="intro-statement__order-chevron" aria-hidden="true" />
-              </summary>
+            <div key={category} className="intro-statement__order-option">
+              <span>{category}</span>
+              <strong>{minimum}</strong>
               <p>{note}</p>
-            </details>
+            </div>
           ))}
         </div>
         <p>{minimumConfirmation}</p>
