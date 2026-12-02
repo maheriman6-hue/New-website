@@ -19,7 +19,12 @@ export function PerformanceRuntime() {
 
     initializePerformanceMode();
 
-    const lenis = new Lenis({ autoRaf: false });
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const lenis = new Lenis({ autoRaf: false, smoothWheel: !motion.matches });
+    const updateMotionPreference = () => {
+      lenis.options.smoothWheel = !motion.matches;
+    };
+    motion.addEventListener('change', updateMotionPreference);
     scroller.current = lenis;
     let probeStart = 0;
     let probeFrames = 0;
@@ -55,6 +60,7 @@ export function PerformanceRuntime() {
     document.addEventListener('quote-modal:close', onQuoteModalClose);
 
     return () => {
+      motion.removeEventListener('change', updateMotionPreference);
       document.removeEventListener('hero:transition-start', onHeroTransition);
       document.removeEventListener('quote-modal:open', onQuoteModalOpen);
       document.removeEventListener('quote-modal:close', onQuoteModalClose);

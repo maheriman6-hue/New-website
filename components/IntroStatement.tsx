@@ -2,9 +2,11 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { QuoteRequestModal } from '@/components/QuoteRequestModal';
 import gsap from 'gsap';
 import { approvedHeroArtwork } from '@/data/home-hero-artwork';
+import { minimumConfirmation, orderMinimums } from '@/data/order-minimums';
 import {
   createEntranceTimeline,
   ENTRANCE_EASE,
@@ -36,6 +38,7 @@ const imageChips = new Map([
 
 export function IntroStatement() {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const [quoteOpen, setQuoteOpen] = useState(false);
 
   useLayoutEffect(() => {
     const section = sectionRef.current;
@@ -225,10 +228,34 @@ export function IntroStatement() {
         </p>
       </div>
 
-      <Link className="intro-statement__link" href="/about">
-        About Zateef <span className="intro-statement__link-arrow" aria-hidden="true">↗</span>
-        <span className="intro-statement__link-underline" aria-hidden="true" />
-      </Link>
+      <div className="intro-statement__actions">
+        <Link className="intro-statement__link" href="/about">
+          About Zateef <span className="intro-statement__link-arrow" aria-hidden="true">↗</span>
+          <span className="intro-statement__link-underline" aria-hidden="true" />
+        </Link>
+        <button type="button" className="intro-statement__quote" aria-haspopup="dialog" onClick={() => setQuoteOpen(true)}>
+          Request a quote <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+      <section className="intro-statement__ordering" aria-labelledby="home-ordering-title">
+        <div className="intro-statement__ordering-lead">
+          <h3 id="home-ordering-title">Before you order</h3>
+          <p>Start with <strong>one paid custom sample</strong> to check the fit, fabric, and finish before you order in bulk.</p>
+        </div>
+        <div className="intro-statement__order-options" role="group" aria-label="Typical minimum order quantities">
+          {orderMinimums.map(({ category, minimum, note }) => (
+            <details key={category} className="intro-statement__order-option">
+              <summary>
+                <span>{category}<strong>{minimum}</strong></span>
+                <span className="intro-statement__order-chevron" aria-hidden="true" />
+              </summary>
+              <p>{note}</p>
+            </details>
+          ))}
+        </div>
+        <p>{minimumConfirmation}</p>
+      </section>
+      {quoteOpen && <QuoteRequestModal onClose={() => setQuoteOpen(false)} />}
     </section>
   );
 }

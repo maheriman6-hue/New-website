@@ -11,18 +11,20 @@ export function Cursor() {
 
   useEffect(() => {
     const cursor = cursorRef.current;
-    if (!cursor) return;
+    if (!cursor || !window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
 
     gsap.set(cursor, { xPercent: -50, yPercent: -50 });
     const moveX = gsap.quickTo(cursor, 'x', { duration: 0.18, ease: 'power3.out' });
     const moveY = gsap.quickTo(cursor, 'y', { duration: 0.18, ease: 'power3.out' });
 
-    const onMove = (event: MouseEvent) => {
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
       moveX(event.clientX);
       moveY(event.clientY);
     };
 
-    const onEnter = (event: MouseEvent) => {
+    const onEnter = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
       const target = event.target as HTMLElement | null;
       const toggle = target?.closest<HTMLElement>('[data-cursor-label]');
       if (!toggle) return;
@@ -33,7 +35,8 @@ export function Cursor() {
       setIsHovering(true);
     };
 
-    const onLeave = (event: MouseEvent) => {
+    const onLeave = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
       const target = event.target as HTMLElement | null;
       const toggle = target?.closest<HTMLElement>('[data-cursor-label]');
       if (!toggle) return;
@@ -42,7 +45,7 @@ export function Cursor() {
       setIsHovering(false);
     };
 
-    const onDown = () => setIsPressed(true);
+    const onDown = (event: PointerEvent) => { if (event.pointerType === 'mouse') setIsPressed(true); };
     const onUp = () => setIsPressed(false);
 
     window.addEventListener('pointermove', onMove);
@@ -50,6 +53,7 @@ export function Cursor() {
     document.addEventListener('pointerout', onLeave);
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
 
     return () => {
       window.removeEventListener('pointermove', onMove);
@@ -57,6 +61,7 @@ export function Cursor() {
       document.removeEventListener('pointerout', onLeave);
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       gsap.killTweensOf(cursor);
     };
   }, []);

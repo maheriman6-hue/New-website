@@ -51,12 +51,11 @@ export function FramesStrip() {
   }
 
   useLayoutEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-
     const section = sectionRef.current;
-    if (!section || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const context = gsap.context(() => {
+    if (!section) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const media = gsap.matchMedia();
+    media.add('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)', () => {
       section.querySelectorAll<HTMLElement>('.frames-strip__drift').forEach((image, index) => {
         gsap.fromTo(
           image,
@@ -79,7 +78,7 @@ export function FramesStrip() {
       });
     }, section);
 
-    return () => context.revert();
+    return () => media.revert();
   }, []);
 
   return (

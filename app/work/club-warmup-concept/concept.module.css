@@ -1,0 +1,52 @@
+.page {
+  width: min(960px, calc(100% - 2rem));
+  margin-inline: auto;
+  padding-block: clamp(6rem, 12vw, 9rem) 4rem;
+}
+
+.page header {
+  margin-block: 2rem;
+}
+
+.label,
+.page figcaption {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.page h1 {
+  margin: 0.5rem 0 1rem;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(2.8rem, 7vw, 6rem);
+  line-height: 1;
+}
+
+.page figure {
+  margin: 0;
+}
+
+.page img {
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+}
+
+.page figcaption {
+  margin-top: 0.6rem;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.5rem;
+  margin-block: 2.5rem;
+}
+
+.details section {
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+}
+
+.details p {
+  line-height: 1.65;
+}

@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import { CONTACT_WHATSAPP_LINK } from '@/lib/contactLinks';
 import { workArticleHref, workArticles, type WorkArticle } from '@/data/work-articles';
 import { workCardImages } from '@/data/work-card-images';
+import { trackwearSamples, warmupConcept } from '@/data/work-concept';
 import styles from './WorkEditorial.module.css';
 
 type HeadingLevel = 'h1' | 'h2' | 'h3' | 'h4';
@@ -208,9 +209,40 @@ export function WorkEditorial({ home = false }: { home?: boolean }) {
         </div>
       )}
       <WorkIntro heading={headingLevel.intro} />
+      {home && (
+        <Link href={trackwearSamples.href} className={styles.homeSample}>
+          <Image src={trackwearSamples.image} alt={trackwearSamples.alt} width={1440} height={960}
+            sizes="(max-width: 620px) calc(100vw - 48px), 35vw" />
+          <div>
+            <h3>{trackwearSamples.title}</h3>
+            <p>{trackwearSamples.summary}</p>
+            <span>View samples <span aria-hidden="true">↗</span></span>
+          </div>
+        </Link>
+      )}
       <FeaturedArticle article={articles[0]} heading={headingLevel.featured} home={home} />
       <ArticleGrid articles={home ? articles.slice(1, 5) : articles.slice(1)} heading={headingLevel.article} home={home} />
-      {!home && <WorkCta />}
+      {!home && (
+        <>
+          <section className={styles.conceptSection} aria-labelledby="work-concept-heading">
+            <h2 id="work-concept-heading">Samples and concepts</h2>
+            <div className={styles.articleGrid}>
+              {[trackwearSamples, warmupConcept].map((feature) => (
+              <Link href={feature.href} className={styles.articleCard} key={feature.href}>
+                <div className={styles.media}>
+                  <Image className={styles.mediaImage} src={feature.image} alt={feature.alt}
+                    fill sizes={gridSizes} />
+                </div>
+                <h3>{feature.title}</h3>
+                <p>{feature.summary}</p>
+                <span className={styles.more}>View feature <span aria-hidden="true">↗</span></span>
+              </Link>
+              ))}
+            </div>
+          </section>
+          <WorkCta />
+        </>
+      )}
     </>
   );
 }

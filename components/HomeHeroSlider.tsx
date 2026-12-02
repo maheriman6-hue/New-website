@@ -284,12 +284,16 @@ export function HomeHeroSlider() {
   const [settledSlideId, setSettledSlideId] = useState<string | null>(null);
   const [transitionSlideId, setTransitionSlideId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [isPaused, setIsPaused] = useState(false);
+  const [focusPaused, setFocusPaused] = useState(false);
+  const [pointerPaused, setPointerPaused] = useState(false);
+  const [rotationPaused, setRotationPaused] = useState(false);
+  const isPaused = focusPaused || pointerPaused || rotationPaused;
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
     () => typeof window !== 'undefined'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressSwipeClick = useRef(false);
   const transitionTimerRef = useRef<number | null>(null);
   const selectSlideRef = useRef<(index: number) => void>(() => {});
 
@@ -471,6 +475,7 @@ export function HomeHeroSlider() {
   }, [activeSlideIndex, selectSlide, slides.length]);
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
+    suppressSwipeClick.current = false;
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
     pointerStartRef.current = { x: event.clientX, y: event.clientY };
@@ -483,6 +488,7 @@ export function HomeHeroSlider() {
     const deltaX = event.clientX - start.x;
     const deltaY = event.clientY - start.y;
     if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY)) return;
+    suppressSwipeClick.current = true;
     event.preventDefault();
     moveBy(deltaX < 0 ? 1 : -1);
   }
@@ -498,15 +504,23 @@ export function HomeHeroSlider() {
       className={`home-hero relative overflow-hidden bg-[#0a0a0a] text-[#f2eee6] ${isBrandIntro ? 'is-intro' : ''} ${transitionSlide ? 'is-transitioning' : ''}`}
       aria-label="Homepage slideshow"
       aria-roledescription="carousel"
-      onFocusCapture={() => setIsPaused(true)}
+      onFocusCapture={() => setFocusPaused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setIsPaused(false);
+          setFocusPaused(false);
         }
       }}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') setPointerPaused(true); }}
+      onPointerLeave={() => setPointerPaused(false)}
       onPointerCancel={() => { pointerStartRef.current = null; }}
+      onClickCapture={(event) => {
+        if (!suppressSwipeClick.current || event.detail === 0) return;
+        suppressSwipeClick.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
     >
       <div className={`home-hero__scene ${settledSlide?.isBrandIntro ? 'is-intro' : ''}`}>
         {settledSlide && settledLink ? (
@@ -618,6 +632,12 @@ export function HomeHeroSlider() {
         </div>
 
         <div className="home-hero__progress" role="group" aria-label="Choose featured slide">
+          {!prefersReducedMotion && slides.length > 1 && (
+            <button type="button" className="home-hero__pause" aria-label="Pause slideshow"
+              aria-pressed={rotationPaused} onClick={() => setRotationPaused((paused) => !paused)}>
+              <span aria-hidden="true">{rotationPaused ? '▶' : 'Ⅱ'}</span>
+            </button>
+          )}
           {slides.map((slide, index) => (
             <button
               key={slide.id}

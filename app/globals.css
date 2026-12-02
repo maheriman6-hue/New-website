@@ -1181,6 +1181,64 @@ select {
   margin: 0;
 }
 
+.intro-statement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem 1.25rem;
+}
+
+.intro-statement__ordering {
+  width: min(100%, 43rem);
+  margin-top: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.intro-statement__ordering h3,
+.intro-statement__ordering p,
+.intro-statement__ordering dd {
+  margin: 0;
+}
+
+.intro-statement__ordering h3 {
+  font-size: 1.15rem;
+  margin-bottom: 0.35rem;
+}
+
+.intro-statement__ordering dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.9rem 1.2rem;
+  margin: 1rem 0;
+  padding-block: 0.8rem;
+  border-block: 1px solid var(--line);
+}
+
+.intro-statement__ordering dd:last-child,
+.intro-statement__ordering > p:last-child {
+  color: var(--muted);
+}
+
+.intro-statement__quote {
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--paper);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.intro-statement__quote:hover,
+.intro-statement__quote:focus-visible {
+  background: var(--ink);
+  color: var(--paper);
+}
+
 .intro-statement__link {
   position: relative;
   display: inline-flex;

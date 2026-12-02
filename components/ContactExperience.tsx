@@ -578,7 +578,8 @@ export function ContactExperience() {
             <section className="contact-page__detail" aria-labelledby="contact-studio">
               <span className="contact-page__divider" aria-hidden="true" />
               <h2 id="contact-studio">WHAT YOU GET</h2>
-              <p>Samples before bulk orders</p>
+                <p>Ask for a paid custom sample before bulk.</p>
+                <p>Share your size mix and total quantity for a quote. Ask about volume pricing and lead times.</p>
               <a href={CONTACT_PHONE_LINK}>	Tracked shipments to your door</a>
             </section>
             <section className="contact-page__detail contact-page__detail--social" aria-labelledby="contact-social">
