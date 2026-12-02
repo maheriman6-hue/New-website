@@ -4705,6 +4705,245 @@ select {
   text-underline-offset: 0.2em;
 }
 
+.schedule-call {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(1.25rem, 4vw, 4rem);
+  max-width: 76rem;
+  margin: 0 auto 2rem;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  scroll-margin-top: 6rem;
+  border-radius: 1.25rem;
+  background: radial-gradient(ellipse at top left, #35201f, transparent 65%), #151516;
+  color: var(--paper);
+  color-scheme: dark;
+}
+
+.schedule-call h2 {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1;
+}
+
+.schedule-call p.schedule-call__eyebrow {
+  margin-bottom: 0.65rem;
+  color: #ff7772;
+  font: 600 0.72rem var(--font-mono), monospace;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.schedule-call p {
+  max-width: 38ch;
+  margin: 0;
+  color: #c4bcb3;
+}
+
+.schedule-call__form,
+.schedule-call__times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.schedule-call__wide {
+  grid-column: 1 / -1;
+}
+
+.schedule-call__form label,
+.schedule-call__zone {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+}
+
+.schedule-call :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  border: 1px solid #756c6b;
+  border-radius: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  background: #252527;
+  color: var(--paper);
+  font-size: 1rem;
+}
+
+.schedule-call textarea {
+  resize: vertical;
+}
+
+.schedule-call__zone {
+  margin: 1.2rem 0;
+}
+
+.schedule-call__month,
+.schedule-call__days,
+.schedule-call__slots > div {
+  display: grid;
+  gap: clamp(0.2rem, 0.65vw, 0.5rem);
+  align-items: center;
+  text-align: center;
+}
+
+.schedule-call__month {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  margin-bottom: 0.75rem;
+}
+
+.schedule-call__days {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.schedule-call__weekday {
+  padding-block: 0.35rem;
+  color: #c4bcb3;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.schedule-call__slots {
+  margin-top: 1rem;
+}
+
+.schedule-call__slots > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0.5rem;
+}
+
+.schedule-call :is(.schedule-call__month, .schedule-call__days, .schedule-call__slots) button {
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 1px solid #625957;
+  border-radius: 0.55rem;
+  padding: 0;
+  background: #252527;
+  color: var(--paper);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.schedule-call__month button {
+  width: 2.75rem;
+  font-size: 1.35rem;
+}
+
+.schedule-call :is(.schedule-call__month, .schedule-call__days) button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.schedule-call :is(.schedule-call__days, .schedule-call__slots) button[aria-pressed="true"] {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.schedule-call__form {
+  border-inline-start: 1px solid #514646;
+  padding-inline-start: clamp(1rem, 2.5vw, 2rem);
+}
+
+.schedule-call__summary {
+  border-radius: 0.65rem;
+  padding: 0.85rem;
+  background: #252527;
+}
+
+.schedule-call :focus-visible {
+  outline: 2px solid #ff7772;
+  outline-offset: 3px;
+}
+
+.schedule-call__times {
+  margin: 0;
+}
+
+.schedule-call__times dt {
+  color: #c4bcb3;
+  font-size: 0.75rem;
+}
+
+.schedule-call__times dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.schedule-call p.schedule-call__error {
+  margin-top: 0.5rem;
+  color: #ffaaa6;
+}
+
+.schedule-call__submit {
+  grid-column: 1 / -1;
+  width: 100%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.schedule-call p.schedule-call__confirmation {
+  max-width: none;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .schedule-call__times {
+    animation: schedule-call-times-in 200ms ease-out both;
+  }
+
+  .schedule-call__submit:active {
+    transform: scale(0.98);
+  }
+}
+
+@keyframes schedule-call-times-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (hover: hover) {
+  .schedule-call :is(.schedule-call__month, .schedule-call__days, .schedule-call__slots) button:not(:disabled):hover {
+    border-color: #ff7772;
+  }
+
+  .schedule-call__submit:hover {
+    background: #ffd7cf;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schedule-call button {
+    transition: none;
+  }
+
+  .schedule-call__submit:is(:hover, :focus-visible) {
+    transform: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .schedule-call,
+  .schedule-call__form,
+  .schedule-call__times {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .schedule-call__submit {
+    width: 100%;
+  }
+
+  .schedule-call__form {
+    border-inline-start: 0;
+    border-top: 1px solid #514646;
+    padding: 1.25rem 0 0;
+  }
+}
+
 .contact-page__actions {
   position: sticky;
   bottom: 0;

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { AppShell } from '@/components/AppShell';
 import { QuoteRequestModal } from '@/components/QuoteRequestModal';
+import { ScheduleCall } from '@/components/ScheduleCall';
 import {
   CONTACT_EMAIL,
   CONTACT_MAILTO_LINK,
@@ -573,6 +574,7 @@ export function ContactExperience() {
               <a href={CONTACT_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer">
                 {WHATSAPP_DISPLAY_NUMBER}
               </a>
+              <Link href="#schedule-a-call">Schedule a call <span aria-hidden="true">↘</span></Link>
             </section>
             <section className="contact-page__detail" aria-labelledby="contact-studio">
               <span className="contact-page__divider" aria-hidden="true" />
@@ -587,6 +589,7 @@ export function ContactExperience() {
               <a href="https://www.instagram.com/zateef_international?mdxt=MW12c3M0NDIKNmVjMg==" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
             </section>
           </div>
+          <ScheduleCall />
         </div>
         <div className="contact-page__actions">
           <span className="contact-page__action-wrap">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { QuoteRequestModal } from '@/components/QuoteRequestModal';
@@ -74,6 +75,9 @@ export function RedCTA() {
           >
             Request a quote <span aria-hidden="true">↗</span>
           </button>
+          <Link className="red-cta__button" href="/contact#schedule-a-call">
+            Schedule a call <span aria-hidden="true">↗</span>
+          </Link>
           <a className="red-cta__email" href={CONTACT_MAILTO_LINK}>
             {CONTACT_EMAIL}
           </a>
