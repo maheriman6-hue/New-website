@@ -1,6 +1,8 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
+import { workArticleHref } from '@/data/work-articles';
 import {
   useCallback,
   useLayoutEffect,
@@ -125,9 +127,30 @@ const SERVICE_HYSTERESIS_PX = 12;
 const SERVICES_PIN_TOP = 76;
 
 const setImages = [
-  { src: '/media/drift.webp', alt: 'Landscape between takes at golden hour', caption: 'ON THE STITCHING FLOOR — SIALKOT' },
-  { src: '/media/terracotta-hour.webp', alt: 'Objects arranged on a studio set', caption: 'PACKED FOR DISPATCH — 2026' },
-  { src: '/media/lane-seven.webp', alt: 'Blue water on a campaign set', caption: 'FINISHED PIECES — 2026' },
+  {
+    src: '/media/hero/stitching-mobile-machinist.webp',
+    alt: 'A machinist guides a navy garment seam through an industrial sewing machine',
+    caption: 'STITCHING GARMENT SEAMS',
+    href: workArticleHref('stitching'),
+    position: '50% 46%',
+    sizes: '(max-width: 700px) 50vw, 38vw',
+  },
+  {
+    src: '/media/articles/quality-reference-sialkot.png',
+    alt: 'A worker checks the neckline of a finished top beside an approved sample',
+    caption: 'CHECKING THE FINISH',
+    href: workArticleHref('quality-checks'),
+    position: '43% center',
+    sizes: '(max-width: 700px) 50vw, 26vw',
+  },
+  {
+    src: '/media/articles/packing-dispatch-sialkot.png',
+    alt: 'A worker closes a shipping carton beside stacks of folded garments',
+    caption: 'PACKING FOR DISPATCH',
+    href: workArticleHref('packing'),
+    position: '48% center',
+    sizes: '(max-width: 700px) 78vw, 32vw',
+  },
 ];
 
 export function AboutExperience() {
@@ -624,16 +647,17 @@ export function AboutExperience() {
           <div className="about-set__gallery">
             {setImages.map((image, index) => (
               <figure className={`about-set__figure about-set__figure--${index + 1}`} key={image.caption}>
-                <div className="about-set__image-wrap">
+                <Link className="about-set__image-wrap" href={image.href} aria-label={image.caption}>
                   <Image
                     className="about-set__image"
                     src={image.src}
                     alt={image.alt}
                     fill
-                    sizes="(max-width: 700px) 100vw, 32vw"
+                    sizes={image.sizes}
+                    style={{ objectPosition: image.position }}
                     loading="lazy"
                   />
-                </div>
+                </Link>
                 <figcaption>{image.caption}</figcaption>
               </figure>
             ))}
@@ -656,7 +680,6 @@ export function AboutExperience() {
                   <li
                     className="about-process__step"
                     data-open={isOpen}
-                    data-done={index < openProcessStep}
                     key={step.title}
                   >
                     <button

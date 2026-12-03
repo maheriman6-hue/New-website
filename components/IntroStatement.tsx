@@ -251,7 +251,7 @@ export function IntroStatement() {
             </div>
           ))}
         </div>
-        <p>{minimumConfirmation}</p>
+        <p><strong className="intro-statement__ordering-note">Note:</strong> {minimumConfirmation}</p>
       </section>
       {quoteOpen && <QuoteRequestModal onClose={() => setQuoteOpen(false)} />}
     </section>

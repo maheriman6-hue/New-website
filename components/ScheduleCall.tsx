@@ -1,10 +1,20 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { formatCallTime, PAKISTAN_TIME_ZONE, resolveCallTime } from '@/lib/call-time';
+import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { formatCallPhone, formatCallTime, PAKISTAN_TIME_ZONE, resolveCallTime } from '@/lib/call-time';
 import { WHATSAPP_NUMBER } from '@/lib/contactLinks';
 
 const noZones: string[] = [];
+const countries = [
+  { name: 'Australia', code: '+61' },
+  { name: 'Canada', code: '+1' },
+  { name: 'France', code: '+33' },
+  { name: 'Germany', code: '+49' },
+  { name: 'Italy', code: '+39' },
+  { name: 'Spain', code: '+34' },
+  { name: 'United Kingdom', code: '+44' },
+  { name: 'United States', code: '+1' },
+];
 const featuredZones = [
   [PAKISTAN_TIME_ZONE, 'Pakistan · Karachi'],
   ['Europe/London', 'United Kingdom · London'],
@@ -27,6 +37,11 @@ const featuredZones = [
   ['Atlantic/Canary', 'Spain · Canary Islands'],
   ['Europe/Paris', 'France · Paris'],
   ['Europe/Berlin', 'Germany · Berlin'],
+  ['Australia/Sydney', 'Australia · Sydney'],
+  ['Australia/Brisbane', 'Australia · Brisbane'],
+  ['Australia/Adelaide', 'Australia · Adelaide'],
+  ['Australia/Darwin', 'Australia · Darwin'],
+  ['Australia/Perth', 'Australia · Perth'],
 ] as const;
 const timeZones = Intl.supportedValuesOf?.('timeZone')
   .filter((zone) => !featuredZones.some(([featured]) => featured === zone)) ?? noZones;
@@ -55,10 +70,14 @@ export function ScheduleCall() {
   const zones = useSyncExternalStore(subscribe, () => timeZones, () => noZones);
   const started = useSyncExternalStore(subscribeToCalendarClock, readCalendarClock, () => null);
   const [zone, setZone] = useState('local');
+  const [country, setCountry] = useState('');
   const [monthOffset, setMonthOffset] = useState(0);
   const [day, setDay] = useState('');
   const [instant, setInstant] = useState<number>();
   const [error, setError] = useState('');
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const countryCode = countries.find(({ name }) => name === country)?.code;
   const chosenZone = zone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : zone;
   const today = started === null ? '' : dateKey(started, chosenZone);
   const base = today ? new Date(`${today}T00:00Z`) : undefined;
@@ -69,20 +88,33 @@ export function ScheduleCall() {
     const times = resolveCallTime(`${day}T${time}`, chosenZone);
     return times.length === 1 && times[0] > started ? [{ time, value: times[0] }] : [];
   }) : [], [day, chosenZone, started]);
-  const visitorTime = instant === undefined ? '' : formatCallTime(instant, chosenZone);
-  const pakistanTime = instant === undefined ? '' : formatCallTime(instant, PAKISTAN_TIME_ZONE);
+  const selectedTime = instant !== undefined && started !== null && instant > started ? instant : undefined;
+  const visitorTime = selectedTime === undefined ? '' : formatCallTime(selectedTime, chosenZone);
+  const pakistanTime = selectedTime === undefined ? '' : formatCallTime(selectedTime, PAKISTAN_TIME_ZONE);
 
   function requestCall(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (instant === undefined || instant <= Date.now()) {
+    if (selectedTime === undefined || selectedTime <= Date.now()) {
       setError('Select a future date and time from the calendar.');
+      const calendar = calendarRef.current;
+      const nextControl = calendar?.querySelector<HTMLButtonElement>('.schedule-call__slots button')
+        ?? calendar?.querySelector<HTMLButtonElement>('.schedule-call__days button:not(:disabled)');
+      nextControl?.focus();
       return;
     }
     const data = new FormData(event.currentTarget);
     const field = (key: string) => String(data.get(key) ?? '').trim();
     const name = `${field('firstName')} ${field('lastName')}`;
-    if (['firstName', 'lastName', 'company', 'country', 'phone'].some((key) => !field(key))) {
+    const countryName = country === 'other' ? field('otherCountry') : country;
+    const enteredPhone = field('phone');
+    if (!countryName || ['firstName', 'lastName', 'company', 'phone'].some((key) => !field(key))) {
       setError('Complete all required contact details.');
+      return;
+    }
+    const phone = formatCallPhone(enteredPhone, countryCode);
+    if (!phone) {
+      setError(countryCode ? `Enter a phone number for ${countryName} (${countryCode}).` : 'Enter your full phone number with its international dialing code.');
+      phoneRef.current?.focus();
       return;
     }
     const message = [
@@ -91,18 +123,18 @@ export function ScheduleCall() {
       `Pakistan time: ${pakistanTime}`,
       `Company: ${field('company')}`,
       `Email: ${field('email')}`,
-      `Country: ${field('country')}`,
-      `WhatsApp / phone: ${field('phone')}`,
+      `Country: ${countryName}`,
+      `WhatsApp / phone: ${phone}`,
       `Topic: ${field('topic')}`,
       ...(field('notes') ? [`Details: ${field('notes')}`] : []),
       'Please confirm availability and the call method.',
     ].join('\n');
-    window.location.assign(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`);
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   }
 
   return (
     <section id="schedule-a-call" className="schedule-call" aria-labelledby="schedule-call-heading">
-      <div className="schedule-call__calendar">
+      <div className="schedule-call__calendar" ref={calendarRef}>
         <p className="schedule-call__eyebrow">Schedule a call</p>
         <h2 id="schedule-call-heading">Talk to our team</h2>
         <p>30 minutes · Google Meet or WhatsApp</p>
@@ -115,7 +147,7 @@ export function ScheduleCall() {
             setInstant(undefined);
             setError('');
           }}>
-            <option value="local">Your device timezone</option>
+            <option value="local">Your device timezone{started !== null && zone === 'local' ? ` · ${chosenZone.replaceAll('_', ' ')}` : ''}</option>
             <optgroup label="Common timezones">
               {featuredZones.map(([timeZone, label]) => <option key={timeZone} value={timeZone}>{label}</option>)}
             </optgroup>
@@ -141,6 +173,7 @@ export function ScheduleCall() {
                 const key = date.toISOString().slice(0, 10);
                 return (
                   <button key={key} type="button" disabled={key < today} aria-label={utcDay.format(date)} aria-pressed={day === key} onClick={() => {
+                    if (day === key) return;
                     setDay(key);
                     setInstant(undefined);
                     setError('');
@@ -155,7 +188,7 @@ export function ScheduleCall() {
             <p>{utcDay.format(new Date(`${day}T00:00Z`))} · Suggested times in {chosenZone.replaceAll('_', ' ')}</p>
             <div>
               {slots.map(({ time, value }) => (
-                <button type="button" key={value} aria-pressed={instant === value} onClick={() => {
+                <button type="button" key={value} aria-pressed={selectedTime === value} onClick={() => {
                   setInstant(value);
                   setError('');
                 }}>{time}</button>
@@ -167,7 +200,7 @@ export function ScheduleCall() {
       </div>
       <form className="schedule-call__form" onSubmit={requestCall} onChange={() => setError('')}>
         <div className="schedule-call__wide schedule-call__summary" aria-live="polite">
-          {instant === undefined ? <strong>Pick a date and time</strong> : (
+          {selectedTime === undefined ? <strong>{instant === undefined ? 'Pick a date and time' : 'That time has passed. Pick another slot.'}</strong> : (
             <dl className="schedule-call__times">
               <div><dt>Selected timezone</dt><dd>{visitorTime}</dd></div>
               <div><dt>Pakistan time</dt><dd>{pakistanTime}</dd></div>
@@ -178,8 +211,24 @@ export function ScheduleCall() {
         <label>Last name <input name="lastName" autoComplete="family-name" maxLength={60} required /></label>
         <label className="schedule-call__wide">Company name <input name="company" autoComplete="organization" maxLength={120} placeholder="Brand / company" required /></label>
         <label>Email <input name="email" type="email" autoComplete="email" maxLength={254} placeholder="you@company.com" required /></label>
-        <label>Country <input name="country" autoComplete="country-name" maxLength={80} required /></label>
-        <label>WhatsApp / Phone <input name="phone" type="tel" autoComplete="tel" maxLength={40} placeholder="+ Country code and number" required /></label>
+        <label>Country
+          <select className="schedule-call__country" name="country" autoComplete="country-name" value={country} onChange={(event) => setCountry(event.target.value)} required>
+            <option value="" disabled>Select a country</option>
+            {countries.map(({ name }) => <option key={name}>{name}</option>)}
+            <option value="other">Other country</option>
+          </select>
+        </label>
+        {country === 'other' && (
+          <label>Country name
+            <input name="otherCountry" autoComplete="country-name" maxLength={80} required />
+          </label>
+        )}
+        <label><span id="schedule-call-phone-label">WhatsApp / Phone</span>
+          <span className="schedule-call__phone">
+            {countryCode && <span className="schedule-call__phone-code" id="schedule-call-dialing-code">{countryCode}</span>}
+            <input ref={phoneRef} name="phone" type="tel" autoComplete="tel" aria-labelledby="schedule-call-phone-label" aria-describedby={countryCode ? 'schedule-call-dialing-code' : undefined} maxLength={40} placeholder={countryCode ? 'Phone number' : 'Full international number'} required />
+          </span>
+        </label>
         <label>Topic
           <select name="topic">
             <option>New order / quote</option>
@@ -193,7 +242,7 @@ export function ScheduleCall() {
         </label>
         {error && <p className="schedule-call__wide schedule-call__error" role="alert">{error}</p>}
         <button className="contact-page__button schedule-call__submit" type="submit">Request call on WhatsApp <span aria-hidden="true">↗</span></button>
-        <p className="schedule-call__wide schedule-call__confirmation">We’ll confirm the time and call method on WhatsApp.</p>
+        <p className="schedule-call__wide schedule-call__confirmation">Send the prefilled message in WhatsApp. We’ll confirm the time and call method there.</p>
       </form>
     </section>
   );
