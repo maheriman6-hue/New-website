@@ -398,22 +398,20 @@ export function AboutExperience() {
       return;
     }
 
-    const label = story.querySelector<HTMLElement>('.about-story__eyebrow');
     const lineContents = Array.from(story.querySelectorAll<HTMLElement>('.about-story__line-content'));
     const signatureMask = story.querySelector<HTMLElement>('.about-story__signature-mask');
     const signature = story.querySelector<HTMLElement>('.about-story__signature');
     const button = story.querySelector<HTMLElement>('.about-story__link');
-    if (!label || !signatureMask || !signature || !button || lineContents.length !== quoteLines.length) {
+    if (!signatureMask || !signature || !button || lineContents.length !== quoteLines.length) {
       story.classList.remove('is-animation-pending');
       return;
     }
 
     registerEntranceEase();
-    const animatedElements = [label, ...lineContents, signature, button];
+    const animatedElements = [...lineContents, signature, button];
     let stopObserving: (() => void) | undefined;
     let startTimer: ReturnType<typeof setTimeout> | undefined;
     const context = gsap.context(() => {
-      gsap.set(label, { opacity: 0, y: ENTRANCE_TIMING.labelOffset });
       lineContents.forEach((line) => {
         const mask = line.parentElement;
         if (mask) gsap.set(line, { opacity: 0, y: mask.getBoundingClientRect().height + 4 });
@@ -432,13 +430,6 @@ export function AboutExperience() {
           story.classList.remove('is-animation-pending');
         },
       });
-      timeline.to(label, {
-        opacity: 1,
-        y: 0,
-        duration: ENTRANCE_TIMING.labelDuration,
-        ease: ENTRANCE_EASE,
-      }, 0);
-
       lineContents.forEach((line, index) => {
         timeline.to(line, {
           opacity: 1,
@@ -530,7 +521,6 @@ export function AboutExperience() {
         <PortraitReveal />
 
         <section ref={storyRef} className="about-story" aria-labelledby="about-story-heading">
-          <p className="about-story__eyebrow">(ABOUT) — ZATEEF INTERNATIONAL, EST. 2023, SIALKOT</p>
           <h1
             ref={statementRef}
             id="about-story-heading"

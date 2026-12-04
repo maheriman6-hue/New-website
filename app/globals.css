@@ -4128,7 +4128,6 @@ select {
 .portrait-reveal__shutter:nth-child(9) { margin-top: 56%; }
 .portrait-reveal__shutter:nth-child(10) { margin-top: 63%; }
 
-.about-story__eyebrow,
 .about-section__eyebrow {
   color: rgba(242, 238, 230, 0.55);
   font-family: var(--font-mono), monospace;
@@ -4139,10 +4138,6 @@ select {
 
 .about-story {
   padding: clamp(4rem, 10vw, 10rem) clamp(1rem, 2.3vw, 2.5rem) clamp(4rem, 8vw, 8rem);
-}
-
-.about-story__eyebrow {
-  margin: 0 0 clamp(2rem, 4vw, 4rem);
 }
 
 .about-story__statement {
@@ -4187,15 +4182,10 @@ select {
   pointer-events: none;
 }
 
-.about-story.is-animation-pending .about-story__eyebrow,
 .about-story.is-animation-pending .about-story__statement-copy,
 .about-story.is-animation-pending .about-story__signature,
 .about-story.is-animation-pending .about-story__link {
   opacity: 0;
-}
-
-.about-story.is-animation-pending .about-story__eyebrow {
-  transform: translateY(12px);
 }
 
 .about-story.is-animation-pending .about-story__line-content {
@@ -5312,7 +5302,6 @@ html[data-contact-animation="pending"] .contact-page__email-underline {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .about-story__eyebrow,
   .about-section__eyebrow {
     font-size: 8px;
   }
