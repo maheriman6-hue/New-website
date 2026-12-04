@@ -6,6 +6,7 @@ import {
   documentId,
   onSnapshot,
   query,
+  Timestamp,
   where,
   type DocumentData,
   type QuerySnapshot,
@@ -33,6 +34,7 @@ export type PublicSubcategory = {
 
 export type PublicProduct = {
   id: string;
+  createdAt?: number;
   name: string;
   slug?: string;
   visible?: boolean;
@@ -163,6 +165,7 @@ function readProducts(snapshot: QuerySnapshot<DocumentData>): PublicProduct[] {
       visible: readBoolean(data, 'visible'),
       image,
       categoryId,
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : readNumber(data, 'createdAt'),
       subcategoryId: readText(data, 'subcategoryId'),
       alt: readText(data, 'alt'),
       price: readNumber(data, 'price'),
@@ -214,6 +217,7 @@ export function createWorkItemsFromCatalog(catalog: CatalogData): WorkItem[] {
     return [{
       slug: product.slug || product.id,
       productId: product.id,
+      createdAt: product.createdAt,
       title: product.name,
       category: category.name,
       categoryId: category.id,

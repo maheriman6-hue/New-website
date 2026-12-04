@@ -5,6 +5,8 @@ export const PRODUCT_SAMPLE_IMPORTS = [
   'product-sample-import-v2',
   'product-sample-import-v3',
   'product-sample-import-v4',
+  'product-sample-import-v5',
+  'product-sample-import-v6',
 ] as const;
 
 export function getProductSampleImportVersion(markerIds: string[]) {
@@ -45,6 +47,7 @@ export type WorkSpec = {
 export type WorkItem = {
   slug: string;
   productId?: string;
+  createdAt?: number;
   title: string;
   category: WorkCategory;
   categoryId?: string;

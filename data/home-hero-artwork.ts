@@ -1,4 +1,14 @@
-export const HERO_ARTWORK_REVISION = 7;
+export const HERO_ARTWORK_REVISION = 8;
+export const CAPS_HERO_SLIDE_ID = 'approved-hero-caps';
+export const STREETWEAR_HERO_SLIDE_ID = 'approved-hero-streetwear';
+
+export function getCapsHeroOrder(slides: { id: string; order?: number }[]) {
+  const streetwearOrder = slides.find(({ id }) => id === STREETWEAR_HERO_SLIDE_ID)?.order ?? 2;
+  const nextOrder = slides.reduce((next, { order }) => (
+    typeof order === 'number' && order > streetwearOrder ? Math.min(next, order) : next
+  ), streetwearOrder + 1);
+  return (streetwearOrder + nextOrder) / 2;
+}
 
 export const approvedHeroArtwork = [
   {
@@ -15,7 +25,7 @@ export const approvedHeroArtwork = [
     order: 1,
   },
   {
-    id: 'approved-hero-streetwear',
+    id: STREETWEAR_HERO_SLIDE_ID,
     image: '/media/hero/streetwear-mobile-hd-v2.webp',
     imageDesktop: '/media/hero/streetwear-desktop-hd-v2.webp',
     imagePosition: '64% 50%',
@@ -26,6 +36,19 @@ export const approvedHeroArtwork = [
     customUrl: '/viewproducts',
     buttonText: 'View products',
     order: 2,
+  },
+  {
+    id: CAPS_HERO_SLIDE_ID,
+    image: '/media/hero/caps-mobile-hd.webp',
+    imageDesktop: '/media/hero/caps-desktop-hd.webp',
+    imagePosition: '58% 50%',
+    alt: 'An editorial display of caps, knit beanies, and a bucket hat on dark studio plinths',
+    title: 'Caps & Beanies',
+    subtitle: '',
+    linkType: 'Custom URL',
+    customUrl: '/viewproducts',
+    buttonText: 'View products',
+    order: 2.5,
   },
   {
     id: 'approved-hero-tshirts',
@@ -111,5 +134,6 @@ export function isPreviousHeroArtwork(revision: unknown) {
 }
 
 export function needsApprovedHeroImageUpdate(id: string, revision: unknown) {
-  return revision !== HERO_ARTWORK_REVISION && (revision !== 6 || id === 'approved-hero-stitching');
+  return revision !== HERO_ARTWORK_REVISION && revision !== 7
+    && (revision !== 6 || id === 'approved-hero-stitching');
 }

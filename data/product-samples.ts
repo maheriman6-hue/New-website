@@ -472,7 +472,40 @@ const streetwearProductSamples = [
     ['Cotton twill', 'Unstructured crown · curved brim']),
 ];
 
-const productSampleBatches = [originalProductSamples, productSampleVariants, sportswearProductSamples, streetwearProductSamples];
+const streetwearHeadwearSamples = [
+  streetwear('caps', 'embroidered-cuffed-beanie', 'Embroidered Cuffed Beanie',
+    'Charcoal rib-knit beanie with an ivory embroidered mountain emblem on the cuff', 'Embroidery',
+    'A rib-knit beanie with a fold-up cuff for a small embroidered emblem.',
+    ['Rib-knit acrylic yarn', 'Fold-up cuff · embroidered front'], 'embroidery'),
+  streetwear('caps', 'corduroy-dad-cap', 'Corduroy Dad Cap',
+    'Burgundy corduroy dad cap with a soft crown and curved bill', 'Cut and sew',
+    'A relaxed six-panel cap in fine-wale corduroy with a curved bill.',
+    ['Fine-wale cotton corduroy', 'Unstructured six-panel crown · curved bill']),
+  streetwear('caps', 'reversible-bucket-hat', 'Reversible Bucket Hat',
+    'Olive bucket hat with black fabric visible underneath the downward brim', 'Cut and sew',
+    'A soft bucket hat with an olive outer face and a black reverse for two looks.',
+    ['Cotton twill', 'Reversible construction · downward brim']),
+];
+
+const streetwearBeanieSamples = [
+  streetwear('caps', 'olive-fisherman-beanie', 'Olive Fisherman Beanie',
+    'Olive fisherman beanie with a short rib-knit crown and a fold-over cuff', 'Rib knitting',
+    'A low-profile fisherman beanie with a deep cuff and a small woven side tab.',
+    ['Rib-knit acrylic yarn', 'Short crown · fold-over cuff']),
+  streetwear('caps', 'oatmeal-slouch-beanie', 'Oatmeal Slouch Beanie',
+    'Oatmeal heather beanie with a soft slouch crown and an unfolded ribbed hem', 'Knitting',
+    'A soft knit beanie with extra length at the crown and a clean, unfolded hem.',
+    ['Heathered acrylic-blend yarn', 'Slouch crown · fine rib hem']),
+];
+
+const productSampleBatches = [
+  originalProductSamples,
+  productSampleVariants,
+  sportswearProductSamples,
+  streetwearProductSamples,
+  streetwearHeadwearSamples,
+  streetwearBeanieSamples,
+];
 export const productSamples = productSampleBatches.flat();
 
 export function getPendingProductSamples(importVersion: number) {

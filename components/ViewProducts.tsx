@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react';
 import { WORK_SUBCATEGORIES, type WorkItem } from '@/data/work';
 import { getPendingProductSamples } from '@/data/product-samples';
 import { workArticleHref } from '@/data/work-articles';
@@ -34,6 +34,54 @@ function getTypeKey(item: WorkItem) {
 
 function taxonomySlug(label: string) {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function shuffledRank(slug: string) {
+  let hash = 2166136261;
+  for (let index = 0; index < slug.length; index++) {
+    hash = Math.imul(hash ^ slug.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
+
+let browserShuffleSeed: string | undefined;
+const readShuffleSeed = () => browserShuffleSeed ??= Math.random().toString(36);
+const readServerShuffleSeed = () => '';
+const subscribeToShuffleSeed = () => () => {};
+
+function mixProducts(items: WorkItem[], groupKey: (item: WorkItem) => string, seed: string) {
+  const newest = items.reduce<WorkItem | undefined>((latest, item) => (
+    item.createdAt !== undefined && (
+      latest === undefined || item.createdAt > (latest.createdAt ?? 0)
+      || (item.createdAt === latest.createdAt && (item.order ?? 0) > (latest.order ?? 0))
+    ) ? item : latest
+  ), undefined);
+
+  const shuffled = items.filter((item) => item !== newest).sort((left, right) =>
+    shuffledRank(`${left.slug}:${seed}`) - shuffledRank(`${right.slug}:${seed}`));
+  const groups = new Map<string, WorkItem[]>();
+  for (const item of shuffled) {
+    const key = groupKey(item);
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+
+  const firstGroupKey = newest ? groupKey(newest) : undefined;
+  const firstGroup = firstGroupKey === undefined ? undefined : groups.get(firstGroupKey);
+  if (firstGroupKey !== undefined && firstGroup) {
+    groups.delete(firstGroupKey);
+    groups.set(firstGroupKey, firstGroup);
+  }
+
+  const queues = Array.from(groups.values());
+  const mixed = newest ? [newest] : [];
+  for (let index = 0; mixed.length < items.length; index++) {
+    for (const group of queues) {
+      if (group[index]) mixed.push(group[index]);
+    }
+  }
+  return mixed;
 }
 
 function getWhatsAppLink(item: WorkItem) {
@@ -201,6 +249,7 @@ function ProductGrid({
 
 export function ViewProducts() {
   const catalog = usePublicWorkCatalog();
+  const shuffleSeed = useSyncExternalStore(subscribeToShuffleSeed, readShuffleSeed, readServerShuffleSeed);
   const items = useMemo(() => {
     const existingSlugs = new Set(catalog.items.map((item) => item.slug));
     const pendingSamples = getPendingProductSamples(catalog.sampleImportVersion);
@@ -294,9 +343,14 @@ export function ViewProducts() {
   const activeType = typeOptions.find((type) => type.key === selection?.typeKey);
   const activeSelection = activeCategory ? selection : null;
   const selectionLabel = activeType?.label ?? activeCategory?.label ?? 'All products';
+  const categorySlug = taxonomySlug(activeCategory?.label ?? '');
+  const mixCategories = !activeCategory;
+  const mixSubcategories = !activeType && (categorySlug === 'streetwear' || categorySlug === 'sportswear');
+  const isStreetwearCaps = categorySlug === 'streetwear'
+    && taxonomySlug(activeType?.label ?? '') === 'caps';
   const filteredItems = useMemo(() => {
     const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return items.filter((item) => {
+    const matches = items.filter((item) => {
       if (activeSelection && getCategoryKey(item) !== activeSelection.categoryKey) return false;
       if (activeType && getTypeKey(item) !== activeType.key) return false;
       if (terms.length === 0) return true;
@@ -307,7 +361,11 @@ export function ViewProducts() {
       ].join(' ').toLowerCase();
       return terms.every((term) => searchable.includes(term));
     });
-  }, [activeSelection, activeType, items, search, typeOptions]);
+    if (mixCategories) return mixProducts(matches, getCategoryKey, shuffleSeed);
+    if (mixSubcategories) return mixProducts(matches, (item) => getTypeKey(item) ?? '', shuffleSeed);
+    if (isStreetwearCaps) matches.sort((left, right) => shuffledRank(left.slug) - shuffledRank(right.slug));
+    return matches;
+  }, [activeSelection, activeType, isStreetwearCaps, items, mixCategories, mixSubcategories, search, shuffleSeed, typeOptions]);
 
   const filterKey = activeType?.key ?? activeCategory?.key ?? 'all';
   const categoryItems = selectedItem

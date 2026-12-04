@@ -14,6 +14,7 @@ import type { CSSProperties, PointerEvent } from 'react';
 import { db } from '@/lib/firebase';
 import {
   approvedHeroArtwork, approvedHeroDisplay,
+  CAPS_HERO_SLIDE_ID, STREETWEAR_HERO_SLIDE_ID,
   HERO_ARTWORK_REVISION, isApprovedHeroArtworkId, isPreviousHeroArtwork, needsApprovedHeroImageUpdate,
 } from '@/data/home-hero-artwork';
 
@@ -355,9 +356,12 @@ export function HomeHeroSlider() {
     if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
   }, []);
 
-  const allSlides = (heroArtworkRevision === HERO_ARTWORK_REVISION || hasInstalledArtwork)
-    ? savedSlides ?? DEFAULT_HERO_SLIDES
-    : DEFAULT_HERO_SLIDES;
+  const allSlides = useMemo(() => {
+    if (!savedSlides || (heroArtworkRevision !== HERO_ARTWORK_REVISION && !hasInstalledArtwork)) {
+      return DEFAULT_HERO_SLIDES;
+    }
+    return savedSlides;
+  }, [hasInstalledArtwork, heroArtworkRevision, savedSlides]);
 
   const slides = useMemo(() => {
     const configuredSlides = allSlides
@@ -370,8 +374,14 @@ export function HomeHeroSlider() {
         (left.order ?? Number.MAX_SAFE_INTEGER) - (right.order ?? Number.MAX_SAFE_INTEGER)
         || left.id.localeCompare(right.id)
       ));
+    if (allSlides !== DEFAULT_HERO_SLIDES && heroArtworkRevision !== HERO_ARTWORK_REVISION
+      && !allSlides.some(({ id }) => id === CAPS_HERO_SLIDE_ID)) {
+      const capsSlide = DEFAULT_HERO_SLIDES.find(({ id }) => id === CAPS_HERO_SLIDE_ID);
+      const streetwearIndex = configuredSlides.findIndex(({ id }) => id === STREETWEAR_HERO_SLIDE_ID);
+      if (capsSlide && streetwearIndex !== -1) configuredSlides.splice(streetwearIndex + 1, 0, capsSlide);
+    }
     return [BRAND_INTRO_SLIDE, ...configuredSlides];
-  }, [allSlides, now]);
+  }, [allSlides, heroArtworkRevision, now]);
   const activeSlidePosition = slides.findIndex((slide) => slide.id === activeSlideId);
   const activeSlideIndex = activeSlidePosition >= 0 ? activeSlidePosition : 0;
   const activeSlide = slides[activeSlideIndex] ?? null;

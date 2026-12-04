@@ -33,6 +33,7 @@ import { getImageKitPath } from '@/lib/imageKitPath';
 import { getPendingProductSamples } from '@/data/product-samples';
 import {
   approvedHeroArtwork, approvedHeroDisplay, approvedHeroImageFields,
+  CAPS_HERO_SLIDE_ID, getCapsHeroOrder,
   HERO_ARTWORK_REVISION, isApprovedHeroArtworkId, isPreviousHeroArtwork, needsApprovedHeroImageUpdate,
 } from '@/data/home-hero-artwork';
 import { workArticles } from '@/data/work-articles';
@@ -224,10 +225,13 @@ async function loadHeroSlides() {
       const existing = slides[index].data();
       if (!existing) {
         // An installed slideshow can already have intentionally deleted slides.
-        if (!hasInstalledSlides) {
+        if (!hasInstalledSlides || id === CAPS_HERO_SLIDE_ID) {
+          const order = id === CAPS_HERO_SLIDE_ID && hasInstalledSlides
+            ? getCapsHeroOrder(current.docs.map((slide) => ({ id: slide.id, order: slide.data().order })))
+            : artwork.order;
           transaction.set(references[index], {
             ...artwork, ...approvedHeroDisplay, ...approvedHeroImageFields(artwork),
-            artworkRevision: HERO_ARTWORK_REVISION, createdAt: now, updatedAt: now,
+            order, artworkRevision: HERO_ARTWORK_REVISION, createdAt: now, updatedAt: now,
           });
         }
         return;
